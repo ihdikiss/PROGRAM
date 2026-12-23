@@ -1,0 +1,6 @@
+{
+  "name": "منصة علاوي للتدريب العلمي",
+  "description": "مدرب رقمي ومنظومة قواعد علمية لتصميم برامج الجري والتحمل لمدة 3 أشهر استناداً إلى مرجع الدكتور محمد حسن علاوي في علم التدريب الرياضي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
