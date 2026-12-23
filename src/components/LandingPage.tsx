@@ -134,7 +134,15 @@ export default function LandingPage({
           setShowDemoFallback(true);
           return;
         }
-        if (error.message.toLowerCase().includes('already')) {
+        const lowerMsg = error.message.toLowerCase();
+        if (lowerMsg.includes('rate limit')) {
+          setErrorMessage(
+            'تم تجاوز حد رسائل البريد الإلكتروني المؤقت في Supabase. انتظر قليلاً أو عطّل خيار تأكيد البريد (Confirm email) في إعدادات Supabase مؤقتاً، أو جرّب الوضع التجريبي.'
+          );
+          setShowDemoFallback(true);
+          return;
+        }
+        if (lowerMsg.includes('already')) {
           setErrorMessage('البريد الإلكتروني أو اسم المستخدم مسجّل مسبقاً.');
           return;
         }

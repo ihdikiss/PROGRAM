@@ -16,11 +16,86 @@ import {
   calculateBmi,
   calculateHrZones,
   calculateMhr,
+  calculateRestMinutes,
+  formatDurationArabic,
   getMonthBaseMinutes,
+  getSundayLongRunSpec,
+  getTuesdayGymSpec,
   getWeekWaveSchedule,
   LEVEL_DENSITY_RATIOS,
   sanitizeUserProfile,
 } from './allawiEngine.ts';
+
+function buildTuesdayGymSession(
+  profile: UserProfileInput,
+  weekNumber: number,
+  isElevatedRisk: boolean,
+  intensity: IntensityLevel
+): TrainingSession {
+  const spec = getTuesdayGymSpec(profile.skillLevel, weekNumber, isElevatedRisk);
+  const safeIntensity: IntensityLevel = intensity === 'high' ? 'medium' : intensity === 'rest' ? 'low' : intensity;
+  const recoveryTag = weekNumber === 4 ? ' (أسبوع استشفاء مخفّف)' : '';
+
+  return {
+    day: 'الثلاثاء',
+    activity: `جيم تحمل عضلات الأرجل (دون فشل عضلي)${recoveryTag}`,
+    type: 'تقوية تحمل عضلي للأرجل (تحويل عصبي عضلي)',
+    sessionGoal:
+      'تقوية أهم 3 عضلات لتحمل الجري دون الوصول للفشل العضلي لرفع الاقتصاد الحركي وتجهيز الأرجل لحصة الفارتلك/السرعة يوم الأربعاء.',
+    warmup:
+      '8 دقائق إحماء عام: 4 دقائق مشي نشط أو دراجة ثابتة خفيفة + حركة مفصلية للحوض والركبتين والكاحلين + 1×10 سكوات بوزن الجسم دون وزن.',
+    mainWorkout: `التمارين الثلاثة الأساسية (${spec.sets} مجموعات × ${spec.repsLabel} لكل عضلة، وراحة محددة بين كل مجموعة: ${spec.restBetweenSetsLabel}):\n1) ${spec.muscles[0]}.\n2) ${spec.muscles[1]}.\n3) ${spec.muscles[2]}.\nقاعدة الأداء: ${spec.loadGuidance} اختم بـ 5 دقائق إطالات خفيفة للأرجل.`,
+    description: `جيم تحمل عضلي (3 عضلات أساسية × ${spec.sets} مجموعات × ${spec.repsLabel} مع راحة ${spec.restBetweenSetsLabel}) دون فشل عضلي تمهيداً ليوم الأربعاء.`,
+    intensity: safeIntensity,
+    duration: `${spec.durationMinutes} دقيقة`,
+  };
+}
+
+function buildSundayLongRunSession(
+  profile: UserProfileInput,
+  monthNumber: number,
+  weekNumber: number,
+  zones: ReturnType<typeof calculateHrZones>,
+  isElevatedRisk: boolean,
+  intensity: IntensityLevel
+): TrainingSession {
+  const spec = getSundayLongRunSpec(
+    profile.skillLevel,
+    monthNumber,
+    weekNumber,
+    isElevatedRisk
+  );
+  const safeIntensity: IntensityLevel = intensity === 'rest' ? 'medium' : intensity;
+  const isHighLong = safeIntensity === 'high';
+  const hrRange = isHighLong
+    ? `${zones.zone3Low}–${zones.zone4Low} نبضة/دقيقة (70%–81% MHR)`
+    : `${zones.zone2Low}–${zones.zone3High} نبضة/دقيقة (60%–80% MHR)`;
+
+  const levelDesc =
+    profile.skillLevel === 'beginner'
+      ? `مسافة تقديرية آمنة للمبتدئ (${spec.label})`
+      : `مسافة تحمل طويلة فوق 15 كم (${spec.label})`;
+
+  const warmupMinutes = isElevatedRisk ? 12 : 10;
+  const recoveryNote =
+    weekNumber === 4
+      ? ' (أسبوع استشفاء: التزم بإيقاع مريح متحكَّم فيه دون إنهاك)'
+      : '';
+
+  return {
+    day: 'الأحد',
+    activity: `حصة التحمل الطويل القوية — ${spec.label}`,
+    type: isHighLong
+      ? 'تحمل طويل قوي (Zone 3–4)'
+      : 'تحمل هوائي طويل (Zone 2–3)',
+    sessionGoal: `قطع أطول مسافة أسبوعية ممكنة (${levelDesc}) لرفع التحمل القلبي والعضلي وبناء القدرة على الجري المتواصل.`,
+    warmup: `${warmupMinutes} دقائق مشي سريع ثم هرولة لطيفة + تحريك مفصلي شامل للكاحل والركبتين والحوض وتمرين مرجحة الساقين.`,
+    mainWorkout: `الجري المتواصل لمسافة ${spec.label} (حوالي ${spec.estimatedMinutes} دقيقة تقديرياً) ضمن نطاق نبض ${hrRange}${recoveryNote}. ${spec.paceGuidance}. اشرب رشفات ماء كل 20–25 دقيقة، واختم بـ 10 دقائق مشي تهدئة وإطالات ثابتة للساقين والحوض.`,
+    description: `أطول حصة تحمل في الأسبوع: ${spec.label} (${spec.estimatedMinutes} دقيقة تقديرياً) بنطاق نبض ${hrRange}.`,
+    intensity: safeIntensity,
+    duration: `${spec.label} (~${spec.estimatedMinutes} د)`,
+  };
+}
 
 function buildDayTemplate(
   profile: UserProfileInput,
@@ -33,6 +108,7 @@ function buildDayTemplate(
   isElevatedRisk: boolean
 ): TrainingSession {
   const ratio = LEVEL_DENSITY_RATIOS[profile.skillLevel];
+  const shortRatio = ratio.split(' ')[0];
   const isRecoveryWeek = weekNumber === 4;
 
   const restDay: TrainingSession = {
@@ -56,49 +132,78 @@ function buildDayTemplate(
   const safeDuration = Math.max(20, Math.round(baseMinutes / 5) * 5);
 
   if (intensity === 'low') {
-    const lowMode =
-      isElevatedRisk && monthNumber === 1
-        ? 'مشي سريع متدرج / هرولة خفيفة'
-        : profile.goal === 'weight_loss'
-        ? 'جري طويل المدى منخفض الشدة (حرق دهون)'
-        : 'جري تأسيسي هوائي مريح';
+    const isThuRecovery = day === 'الخميس';
+    const lowDuration = isThuRecovery
+      ? Math.min(30, Math.max(20, Math.round((baseMinutes * 0.55) / 5) * 5))
+      : safeDuration;
+    const lowMode = isThuRecovery
+      ? 'جري استشفائي خفيف جداً (Zone 2)'
+      : isElevatedRisk && monthNumber === 1
+      ? 'مشي سريع متدرج / هرولة خفيفة'
+      : profile.goal === 'weight_loss'
+      ? 'جري طويل المدى منخفض الشدة (حرق دهون)'
+      : 'جري تأسيسي هوائي مريح';
 
     return {
       day,
       activity: lowMode,
-      type: 'تحمل هوائي منخفض (Zone 2)',
-      sessionGoal:
-        profile.goal === 'weight_loss'
-          ? 'تحفيز أكسدة الدهون وتوسيع القاعدة الهوائية دون إجهاد المفاصل.'
-          : 'تثبيت الإيقاع الهوائي وتنشيط الدورة الدموية بشدة مريحة.',
+      type: isThuRecovery ? 'استشفاء نشط خفيف (Zone 2)' : 'تحمل هوائي منخفض (Zone 2)',
+      sessionGoal: isThuRecovery
+        ? 'تنشيط الدورة الدموية وتسريع استشفاء الأرجل بعد فارتلك الأربعاء دون رفع الإجهاد.'
+        : profile.goal === 'weight_loss'
+        ? 'تحفيز أكسدة الدهون وتوسيع القاعدة الهوائية دون إجهاد المفاصل.'
+        : 'تثبيت الإيقاع الهوائي وتنشيط الدورة الدموية بشدة مريحة.',
       warmup: `${warmUpMinutes} دقائق مشي متدرج السرعة + تحريك مفصلي للكاحل والركبة والحوض + تمرين مرجحة الساقين 2×10 لكل جهة.`,
-      mainWorkout: `${safeDuration} دقيقة أداء مستمر عند شدة 60%–70% من النبض الأقصى (${zones.zone2Low}–${zones.zone2High} نبضة/دقيقة). نسبة الراحة/العمل: ${ratio}. اختم بـ 5 دقائق مشي تهدئة وإطالات خفيفة.`,
-      description: `${lowMode} لمدة ${safeDuration} دقيقة ضمن نطاق حرق الدهون (${zones.zone2Low}–${zones.zone2High} نبضة/دقيقة).`,
+      mainWorkout: `${lowDuration} دقيقة أداء مستمر مريح عند شدة 60%–70% من النبض الأقصى (${zones.zone2Low}–${zones.zone2High} نبضة/دقيقة). نسبة الكثافة: ${shortRatio}. اختم بـ 5 دقائق مشي تهدئة وإطالات خفيفة.`,
+      description: `${lowMode} لمدة ${lowDuration} دقيقة ضمن نطاق النبض المريح (${zones.zone2Low}–${zones.zone2High} نبضة/دقيقة).`,
       intensity: 'low',
-      duration: `${safeDuration} دقيقة`,
+      duration: `${lowDuration} دقيقة`,
     };
   }
 
   if (intensity === 'medium') {
     const medMinutes = Math.max(20, Math.round((baseMinutes * 0.95) / 5) * 5);
-    const workRestHint =
+    const workMinutes =
       profile.skillLevel === 'beginner'
-        ? 'كرر 1 دقيقة هرولة متوسطة متبوعة بـ 2 دقيقة مشي نشط'
+        ? 1
         : profile.skillLevel === 'intermediate'
-        ? 'كرر 3 دقائق جري تحمل متبوعة بـ 3 دقائق هرولة استشفائية'
-        : 'مقاطع تحمل إيقاعية متواصلة أو 6 دقائق عمل مع 3 دقائق هرولة خفيفة';
+        ? 3
+        : 6;
+    const restMinutes = calculateRestMinutes(workMinutes, profile.skillLevel);
+    const cycleMinutes = workMinutes + restMinutes;
+    const cooldownMinutes = 5;
+    const availableForReps = Math.max(cycleMinutes, medMinutes - cooldownMinutes);
+    const reps = Math.max(2, Math.round((availableForReps + restMinutes) / cycleMinutes));
+    const workLabel = formatDurationArabic(workMinutes);
+    const restLabel = formatDurationArabic(restMinutes);
+    const modeLabel =
+      profile.skillLevel === 'beginner'
+        ? 'هرولة متوسطة'
+        : profile.skillLevel === 'intermediate'
+        ? 'جري تحمل'
+        : 'جري إيقاعي';
+    const recoveryMode =
+      profile.skillLevel === 'beginner' ? 'مشي نشط' : 'هرولة استشفائية خفيفة';
 
     return {
       day,
       activity:
-        profile.goal === 'race'
+        day === 'الأربعاء'
+          ? 'فارتلك / سرعة مقسّمة محكومة'
+          : profile.goal === 'race'
           ? 'جري تحمل متصاعد ومتزن'
           : 'تطوير التحمل الدوري التنفسي',
-      type: 'تحمل هوائي متوسط (Zone 3)',
-      sessionGoal: 'رفع كفاءة القلب والرئتين وتحسين الاقتصاد في مجهود الجري.',
+      type:
+        day === 'الأربعاء'
+          ? 'فارتلك وتحمل هوائي متوسط (Zone 3)'
+          : 'تحمل هوائي متوسط (Zone 3)',
+      sessionGoal:
+        day === 'الأربعاء'
+          ? 'تحويل قوة الجيم (الثلاثاء) إلى إيقاع جري سريع متزن ورفع كفاءة القلب والرئتين.'
+          : 'رفع كفاءة القلب والرئتين وتحسين الاقتصاد في مجهود الجري.',
       warmup: `${warmUpMinutes} دقائق مشي سريع ثم هرولة لطيفة 5 دقائق + تفعيل عضلات الكاحل والركبتين وخطوات انسيابية قصيرة.`,
-      mainWorkout: `${medMinutes} دقيقة ضمن شدة 70%–80% من النبض الأقصى (${zones.zone3Low}–${zones.zone3High} نبضة/دقيقة). أسلوب التنفيذ: ${workRestHint}. اختم بـ 5 دقائق تهدئة وتنفس عميق.`,
-      description: `حصة تحمل هوائي متوسطة لمدة ${medMinutes} دقيقة بنبض ${zones.zone3Low}–${zones.zone3High} نبضة/دقيقة.`,
+      mainWorkout: `${reps} تكرارات × ${workLabel} ${modeLabel} في شدة 70%–80% من النبض الأقصى (${zones.zone3Low}–${zones.zone3High} نبضة/دقيقة)، مع راحة محددة بين كل تكرار: ${restLabel} ${recoveryMode} (نسبة الكثافة ${shortRatio}). اختم بـ ${cooldownMinutes} دقائق تهدئة وتنفس عميق.`,
+      description: `حصة ${day === 'الأربعاء' ? 'فارتلك/سرعة مقسّمة متوسطة' : 'تحمل هوائي متوسطة'} (${reps}×${workLabel} مع راحة ${restLabel} بين كل تكرار) لمدة إجمالية قرابة ${medMinutes} دقيقة بنبض ${zones.zone3Low}–${zones.zone3High} نبضة/دقيقة.`,
       intensity: 'medium',
       duration: `${medMinutes} دقيقة`,
     };
@@ -106,18 +211,38 @@ function buildDayTemplate(
 
   // high intensity
   const hiMinutes = Math.max(25, Math.round((baseMinutes * 0.85) / 5) * 5);
+  const hiWorkMinutes =
+    profile.skillLevel === 'beginner'
+      ? 1
+      : profile.skillLevel === 'intermediate'
+      ? 2
+      : 3;
+  const hiRestMinutes = calculateRestMinutes(hiWorkMinutes, profile.skillLevel);
+  const hiCooldownMinutes = profile.skillLevel === 'elite' ? 10 : 8;
+  const hiCycleMinutes = hiWorkMinutes + hiRestMinutes;
+  const hiAvailable = Math.max(hiCycleMinutes, hiMinutes - hiCooldownMinutes);
+  const hiReps = Math.max(3, Math.round((hiAvailable + hiRestMinutes) / hiCycleMinutes));
+  const hiWorkLabel = formatDurationArabic(hiWorkMinutes);
+  const hiRestLabel = formatDurationArabic(hiRestMinutes);
+  const recoveryHrGuide = Math.round(zones.zone2High);
+
   return {
     day,
     activity:
-      profile.goal === 'race'
+      day === 'الأربعاء'
+        ? 'فارتلك / سرعة مقسّمة (بعد جيم الثلاثاء)'
+        : profile.goal === 'race'
         ? 'تطوير العتبة والفارتلك الإيقاعي'
         : 'حصة إيقاع سريع متدرجة (قمة الأسبوع)',
     type: 'عتبة وسرعة محكومة (Zone 4)',
-    sessionGoal: 'رفع القدرة الهوائية القصوى وتطوير العتبة اللاهوائية بأمان.',
+    sessionGoal:
+      day === 'الأربعاء'
+        ? 'تحويل قوة التحمل العضلي من جيم الثلاثاء إلى سرعة جري واقتصاد حركي أعلى في Zone 4.'
+        : 'رفع القدرة الهوائية القصوى وتطوير العتبة اللاهوائية بأمان.',
     warmup:
       '12 دقيقة إحماء شامل: 6 دقائق مشي سريع ثم هرولة خفيفة + تمارين إطالة ديناميكية (رفع الركبتين، لمس الكعبين، فتح الحوض) + 2 تسارع تدريجي غير أقصى.',
-    mainWorkout: `${hiMinutes} دقيقة تتضمن مقاطع عمل في شدة 81%–90% من النبض الأقصى (${zones.zone4Low}–${zones.zone4High} نبضة/دقيقة) وفق نسبة الكثافة ${ratio}، مفصولة دائماً باستشفاء نشط. اختم بـ 8 دقائق تهدئة وإطالات.`,
-    description: `حصة ذروة عالية الشدة لمدة ${hiMinutes} دقيقة بنبض ${zones.zone4Low}–${zones.zone4High} نبضة/دقيقة.`,
+    mainWorkout: `${hiReps} تكرارات × ${hiWorkLabel} عمل في شدة 81%–90% من النبض الأقصى (${zones.zone4Low}–${zones.zone4High} نبضة/دقيقة)، مع راحة واستشفاء نشط محدد بين كل تكرار لمدة ${hiRestLabel} مشي أو هرولة خفيفة وفق نسبة الكثافة ${shortRatio} (وهبوط النبض نحو ~${recoveryHrGuide} نبضة/دقيقة كمؤشر استرشادي ثانوي). اختم بـ ${hiCooldownMinutes} دقائق تهدئة وإطالات.`,
+    description: `حصة ذروة عالية الشدة: ${hiReps} تكرارات × ${hiWorkLabel} مع راحة ${hiRestLabel} بين كل تكرار بنبض ${zones.zone4Low}–${zones.zone4High} نبضة/دقيقة.`,
     intensity: 'high',
     duration: `${hiMinutes} دقيقة`,
   };
@@ -134,35 +259,46 @@ function getWeekPattern(
     profile.skillLevel !== 'beginner' &&
     profile.goal !== 'weight_loss';
 
+  // Tuesday (index 1) = Leg Endurance Gym (NO failure)
+  // Wednesday (index 2) = Fartlek / Speed intervals
+  // Thursday (index 3) = Rest, Friday (index 4) = Low, Saturday (index 5) = Rest
+  // Sunday (index 6) = Strong endurance long run (>15km for intermediate+)
+  const sundayIntensity: IntensityLevel = allowHigh ? 'high' : 'medium';
+  const wedIntensity: IntensityLevel = allowHigh ? 'high' : 'medium';
+
   if (profile.programType === 'three_day_condensed') {
     if (weekNumber === 4) {
-      return ['low', 'rest', 'low', 'rest', 'low', 'rest', 'rest'];
+      return ['rest', 'low', 'medium', 'rest', 'rest', 'rest', 'medium'];
     }
     return [
-      'medium',
       'rest',
-      'low',
-      'rest',
-      allowHigh ? 'high' : 'medium',
+      profile.skillLevel === 'beginner' || isElevatedRisk ? 'low' : 'medium',
+      wedIntensity,
       'rest',
       'rest',
+      'rest',
+      sundayIntensity,
     ];
   }
 
-  // weekly_full (5-6 training days, NEVER two consecutive 'high' days)
+  // weekly_full (Allawi load undulation: NEVER two consecutive 'high' days)
+  // Week 4 = mandatory supercompensation recovery week (Thu & Sat rest, lower load)
   if (weekNumber === 4) {
-    return ['low', 'rest', 'low', 'low', 'rest', 'low', 'rest'];
+    return ['low', 'low', 'medium', 'rest', 'low', 'rest', 'medium'];
   }
 
-  if (profile.skillLevel === 'beginner') {
-    return ['low', 'rest', 'medium', 'low', 'rest', 'low', 'rest'];
+  // Beginners & elevated risk: 5 training days + 2 rest days (Thu & Sat) for joint safety
+  if (profile.skillLevel === 'beginner' || isElevatedRisk) {
+    return ['low', 'low', wedIntensity, 'rest', 'low', 'rest', 'medium'];
   }
 
+  // Intermediate / Advanced / Elite (Weeks 1–3, safe risk):
+  // 6 training days + Saturday rest (Thu = easy Zone 2 recovery run to protect progression)
   if (profile.skillLevel === 'elite' && allowHigh) {
-    return ['medium', 'low', 'high', 'low', 'medium', 'rest', 'high'];
+    return ['medium', 'medium', wedIntensity, 'low', 'low', 'rest', sundayIntensity];
   }
 
-  return ['medium', 'low', allowHigh ? 'high' : 'medium', 'rest', 'medium', 'low', 'rest'];
+  return ['low', 'medium', wedIntensity, 'low', 'low', 'rest', sundayIntensity];
 }
 
 export function generateDemoMonth(
@@ -187,16 +323,32 @@ export function generateDemoMonth(
     const pattern = getWeekPattern(profile, w.week, risk.isElevated);
     const weekBaseMinutes = Math.round(monthBase * w.multiplier);
     const sessions: TrainingSession[] = DAYS_OF_WEEK.map((day, idx) =>
-      buildDayTemplate(
-        profile,
-        monthNumber,
-        w.week,
-        day,
-        pattern[idx],
-        weekBaseMinutes,
-        zones,
-        risk.isElevated
-      )
+      day === 'الأحد'
+        ? buildSundayLongRunSession(
+            profile,
+            monthNumber,
+            w.week,
+            zones,
+            risk.isElevated,
+            pattern[idx]
+          )
+        : day === 'الثلاثاء'
+        ? buildTuesdayGymSession(
+            profile,
+            w.week,
+            risk.isElevated,
+            pattern[idx]
+          )
+        : buildDayTemplate(
+            profile,
+            monthNumber,
+            w.week,
+            day,
+            pattern[idx],
+            weekBaseMinutes,
+            zones,
+            risk.isElevated
+          )
     );
 
     return {
