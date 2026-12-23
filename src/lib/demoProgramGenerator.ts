@@ -36,16 +36,18 @@ function buildTuesdayGymSession(
   const safeIntensity: IntensityLevel = intensity === 'high' ? 'medium' : intensity === 'rest' ? 'low' : intensity;
   const recoveryTag = weekNumber === 4 ? ' (أسبوع استشفاء مخفّف)' : '';
 
+  const speedDayName =
+    profile.programType === 'three_day_condensed' ? 'الخميس' : 'الأربعاء';
+
   return {
     day: 'الثلاثاء',
     activity: `جيم تحمل عضلات الأرجل (دون فشل عضلي)${recoveryTag}`,
     type: 'تقوية تحمل عضلي للأرجل (تحويل عصبي عضلي)',
-    sessionGoal:
-      'تقوية أهم 3 عضلات لتحمل الجري دون الوصول للفشل العضلي لرفع الاقتصاد الحركي وتجهيز الأرجل لحصة الفارتلك/السرعة يوم الأربعاء.',
+    sessionGoal: `تقوية أهم 3 عضلات لتحمل الجري دون الوصول للفشل العضلي لرفع الاقتصاد الحركي وتجهيز الأرجل لحصة الفارتلك/السرعة يوم ${speedDayName}.`,
     warmup:
       '8 دقائق إحماء عام: 4 دقائق مشي نشط أو دراجة ثابتة خفيفة + حركة مفصلية للحوض والركبتين والكاحلين + 1×10 سكوات بوزن الجسم دون وزن.',
     mainWorkout: `التمارين الثلاثة الأساسية (${spec.sets} مجموعات × ${spec.repsLabel} لكل عضلة، وراحة محددة بين كل مجموعة: ${spec.restBetweenSetsLabel}):\n1) ${spec.muscles[0]}.\n2) ${spec.muscles[1]}.\n3) ${spec.muscles[2]}.\nقاعدة الأداء: ${spec.loadGuidance} اختم بـ 5 دقائق إطالات خفيفة للأرجل.`,
-    description: `جيم تحمل عضلي (3 عضلات أساسية × ${spec.sets} مجموعات × ${spec.repsLabel} مع راحة ${spec.restBetweenSetsLabel}) دون فشل عضلي تمهيداً ليوم الأربعاء.`,
+    description: `جيم تحمل عضلي (3 عضلات أساسية × ${spec.sets} مجموعات × ${spec.repsLabel} مع راحة ${spec.restBetweenSetsLabel}) دون فشل عضلي تمهيداً ليوم ${speedDayName}.`,
     intensity: safeIntensity,
     duration: `${spec.durationMinutes} دقيقة`,
   };
@@ -161,6 +163,11 @@ function buildDayTemplate(
     };
   }
 
+  const isFartlekDay =
+    profile.programType === 'three_day_condensed'
+      ? day === 'الخميس'
+      : day === 'الأربعاء';
+
   if (intensity === 'medium') {
     const medMinutes = Math.max(20, Math.round((baseMinutes * 0.95) / 5) * 5);
     const workMinutes =
@@ -187,23 +194,20 @@ function buildDayTemplate(
 
     return {
       day,
-      activity:
-        day === 'الأربعاء'
-          ? 'فارتلك / سرعة مقسّمة محكومة'
-          : profile.goal === 'race'
-          ? 'جري تحمل متصاعد ومتزن'
-          : 'تطوير التحمل الدوري التنفسي',
-      type:
-        day === 'الأربعاء'
-          ? 'فارتلك وتحمل هوائي متوسط (Zone 3)'
-          : 'تحمل هوائي متوسط (Zone 3)',
-      sessionGoal:
-        day === 'الأربعاء'
-          ? 'تحويل قوة الجيم (الثلاثاء) إلى إيقاع جري سريع متزن ورفع كفاءة القلب والرئتين.'
-          : 'رفع كفاءة القلب والرئتين وتحسين الاقتصاد في مجهود الجري.',
+      activity: isFartlekDay
+        ? 'فارتلك / سرعة مقسّمة محكومة'
+        : profile.goal === 'race'
+        ? 'جري تحمل متصاعد ومتزن'
+        : 'تطوير التحمل الدوري التنفسي',
+      type: isFartlekDay
+        ? 'فارتلك وتحمل هوائي متوسط (Zone 3)'
+        : 'تحمل هوائي متوسط (Zone 3)',
+      sessionGoal: isFartlekDay
+        ? 'تحويل قوة الجيم (الثلاثاء) إلى إيقاع جري سريع متزن ورفع كفاءة القلب والرئتين.'
+        : 'رفع كفاءة القلب والرئتين وتحسين الاقتصاد في مجهود الجري.',
       warmup: `${warmUpMinutes} دقائق مشي سريع ثم هرولة لطيفة 5 دقائق + تفعيل عضلات الكاحل والركبتين وخطوات انسيابية قصيرة.`,
       mainWorkout: `${reps} تكرارات × ${workLabel} ${modeLabel} في شدة 70%–80% من النبض الأقصى (${zones.zone3Low}–${zones.zone3High} نبضة/دقيقة)، مع راحة محددة بين كل تكرار: ${restLabel} ${recoveryMode} (نسبة الكثافة ${shortRatio}). اختم بـ ${cooldownMinutes} دقائق تهدئة وتنفس عميق.`,
-      description: `حصة ${day === 'الأربعاء' ? 'فارتلك/سرعة مقسّمة متوسطة' : 'تحمل هوائي متوسطة'} (${reps}×${workLabel} مع راحة ${restLabel} بين كل تكرار) لمدة إجمالية قرابة ${medMinutes} دقيقة بنبض ${zones.zone3Low}–${zones.zone3High} نبضة/دقيقة.`,
+      description: `حصة ${isFartlekDay ? 'فارتلك/سرعة مقسّمة متوسطة' : 'تحمل هوائي متوسطة'} (${reps}×${workLabel} مع راحة ${restLabel} بين كل تكرار) لمدة إجمالية قرابة ${medMinutes} دقيقة بنبض ${zones.zone3Low}–${zones.zone3High} نبضة/دقيقة.`,
       intensity: 'medium',
       duration: `${medMinutes} دقيقة`,
     };
@@ -228,17 +232,15 @@ function buildDayTemplate(
 
   return {
     day,
-    activity:
-      day === 'الأربعاء'
-        ? 'فارتلك / سرعة مقسّمة (بعد جيم الثلاثاء)'
-        : profile.goal === 'race'
-        ? 'تطوير العتبة والفارتلك الإيقاعي'
-        : 'حصة إيقاع سريع متدرجة (قمة الأسبوع)',
+    activity: isFartlekDay
+      ? 'فارتلك / سرعة مقسّمة (بعد جيم الثلاثاء)'
+      : profile.goal === 'race'
+      ? 'تطوير العتبة والفارتلك الإيقاعي'
+      : 'حصة إيقاع سريع متدرجة (قمة الأسبوع)',
     type: 'عتبة وسرعة محكومة (Zone 4)',
-    sessionGoal:
-      day === 'الأربعاء'
-        ? 'تحويل قوة التحمل العضلي من جيم الثلاثاء إلى سرعة جري واقتصاد حركي أعلى في Zone 4.'
-        : 'رفع القدرة الهوائية القصوى وتطوير العتبة اللاهوائية بأمان.',
+    sessionGoal: isFartlekDay
+      ? 'تحويل قوة التحمل العضلي من جيم الثلاثاء إلى سرعة جري واقتصاد حركي أعلى في Zone 4.'
+      : 'رفع القدرة الهوائية القصوى وتطوير العتبة اللاهوائية بأمان.',
     warmup:
       '12 دقيقة إحماء شامل: 6 دقائق مشي سريع ثم هرولة خفيفة + تمارين إطالة ديناميكية (رفع الركبتين، لمس الكعبين، فتح الحوض) + 2 تسارع تدريجي غير أقصى.',
     mainWorkout: `${hiReps} تكرارات × ${hiWorkLabel} عمل في شدة 81%–90% من النبض الأقصى (${zones.zone4Low}–${zones.zone4High} نبضة/دقيقة)، مع راحة واستشفاء نشط محدد بين كل تكرار لمدة ${hiRestLabel} مشي أو هرولة خفيفة وفق نسبة الكثافة ${shortRatio} (وهبوط النبض نحو ~${recoveryHrGuide} نبضة/دقيقة كمؤشر استرشادي ثانوي). اختم بـ ${hiCooldownMinutes} دقائق تهدئة وإطالات.`,
@@ -267,14 +269,15 @@ function getWeekPattern(
   const wedIntensity: IntensityLevel = allowHigh ? 'high' : 'medium';
 
   if (profile.programType === 'three_day_condensed') {
+    // 3-day condensed: Tuesday (index 1), Thursday (index 3), Sunday (index 6)
     if (weekNumber === 4) {
-      return ['rest', 'low', 'medium', 'rest', 'rest', 'rest', 'medium'];
+      return ['rest', 'low', 'rest', 'medium', 'rest', 'rest', 'medium'];
     }
     return [
       'rest',
       profile.skillLevel === 'beginner' || isElevatedRisk ? 'low' : 'medium',
-      wedIntensity,
       'rest',
+      wedIntensity,
       'rest',
       'rest',
       sundayIntensity,
