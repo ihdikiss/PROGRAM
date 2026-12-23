@@ -55,21 +55,18 @@ export interface TuesdayGymSpec {
 export const BASE_VOLUME_MINUTES: Record<SkillLevel, number> = {
   beginner: 25,
   intermediate: 35,
-  advanced: 45,
   elite: 55,
 };
 
 export const LEVEL_DENSITY_RATIOS: Record<SkillLevel, string> = {
   beginner: '2:1 (راحة ضعف زمن العمل — راحة محددة بالدقائق بين كل تكرار)',
   intermediate: '1:1 (العمل يساوي الراحة — راحة محددة بالدقائق بين كل تكرار)',
-  advanced: '1:0.5 (العمل ضعف زمن الراحة — راحة محددة بالدقائق/الثواني بين كل تكرار)',
   elite: '1:0.5 (العمل ضعف زمن الراحة — راحة زمنية محددة بالدقائق/الثواني لكل تكرار + متابعة هبوط النبض استرشادياً فقط)',
 };
 
 export const WORK_REST_MULTIPLIERS: Record<SkillLevel, number> = {
   beginner: 2,
   intermediate: 1,
-  advanced: 0.5,
   elite: 0.5,
 };
 
@@ -256,14 +253,6 @@ export function getSundayLongRunSpec(
     paceGuidance = isElevatedRisk
       ? 'إيقاع ثابت مريح داخل Zone 2–3 لحماية المفاصل مع شرب الماء بانتظام'
       : 'إيقاع تحمل قوي وثابت مع رفع خفيف في آخر 3 كم';
-  } else if (skillLevel === 'advanced') {
-    const base = Math.min(24, 18 + extraMonth);
-    if (weekNumber === 1) distanceKm = base;
-    else if (weekNumber === 2) distanceKm = Math.min(26, base + 2);
-    else if (weekNumber === 3) distanceKm = Math.min(28, base + 4);
-    else distanceKm = Math.max(16, base - 2); // always >15km
-    paceMinPerKm = isElevatedRisk ? 6.0 : 5.25;
-    paceGuidance = 'بناء تدريجي للسرعة مع الحفاظ على ثبات النبض والاقتصاد الحركي';
   } else {
     // elite
     const base = Math.min(28, 20 + extraMonth * 2);
@@ -322,7 +311,7 @@ export function getTuesdayGymSpec(
     };
   }
 
-  // advanced & elite
+  // elite
   return {
     sets: 3,
     repsLabel: '12–16 تكراراً',
@@ -365,11 +354,12 @@ export function sanitizeUserProfile(raw: Partial<UserProfileInput>): UserProfile
   const age = Math.min(90, Math.max(12, Math.round(Number(raw.age) || 28)));
   const weight = Math.min(220, Math.max(30, Math.round((Number(raw.weight) || 74) * 10) / 10));
   const height = Math.min(230, Math.max(120, Math.round((Number(raw.height) || 174) * 10) / 10));
+  const rawLevel = String(raw.skillLevel ?? '');
   const skillLevel: SkillLevel =
-    raw.skillLevel === 'intermediate' ||
-    raw.skillLevel === 'advanced' ||
-    raw.skillLevel === 'elite'
-      ? raw.skillLevel
+    rawLevel === 'intermediate'
+      ? 'intermediate'
+      : rawLevel === 'elite' || rawLevel === 'advanced'
+      ? 'elite'
       : 'beginner';
   const goal: TrainingGoal =
     raw.goal === 'weight_loss' || raw.goal === 'race' ? raw.goal : 'fitness';
@@ -401,8 +391,13 @@ export function buildAllawiConstraintsText(
 
   const freqText =
     profile.programType === 'three_day_condensed'
-      ? 'برنامج مكثف ثلاث أيام تدريب فقط أسبوعياً (وباقي الأيام الأربعة تكون راحة أو استشفاء نشط خفيف جداً).'
+      ? 'برنامج مكثف ثلاث أيام تدريب فقط أسبوعياً: أرجع فقط 3 جلسات (الثلاثاء، الأربعاء، الأحد) ولا تُضف أيام الراحة الأربعة في المخرجات أبداً.'
       : 'برنامج أسبوعي كامل (5-6 أيام تدريب متباينة الشدة + 1-2 يوم راحة واستشفاء).';
+
+  const daysRuleText =
+    profile.programType === 'three_day_condensed'
+      ? '- كل أسبوع في البرنامج المكثف يجب أن يحتوي بالضبط على **3 أيام تدريب فقط** بالترتيب: الثلاثاء، الأربعاء، الأحد (يُمنع إظهار أو إضافة الاثنين أو الخميس أو الجمعة أو السبت أو أي يوم راحة).'
+      : '- كل أسبوع يجب أن يحتوي بالضبط على 7 أيام بالترتيب: الاثنين، الثلاثاء، الأربعاء، الخميس، الجمعة، السبت، الأحد.';
 
   const waveLines = schedule
     .map(
@@ -436,7 +431,7 @@ export function buildAllawiConstraintsText(
   const tuesdayGym = getTuesdayGymSpec(profile.skillLevel, 1, risk.isElevated);
   const fullWeekThuRule =
     profile.programType === 'three_day_condensed'
-      ? 'ثم الخميس والجمعة والسبت راحة واستشفاء قبل أحد التحمل الطويل.'
+      ? 'ولا تضف أي أيام أخرى في مصفوفة sessions غير الثلاثاء والأربعاء والأحد.'
       : profile.skillLevel === 'beginner' || risk.isElevated
       ? 'ثم الخميس راحة لحماية المفاصل والجمعة جري خفيف والسبت راحة قبل أحد التحمل الطويل.'
       : 'وفي الأسابيع 1–3 (البرنامج الكامل) اجعل الخميس جرياً استشفائياً خفيفاً جداً في Zone 2 (20–30 دقيقة لتنشيط الاستشفاء وإكمال 6 أيام تدريب) والجمعة خفيفاً والسبت راحة/استشفاء نشط خفيف جداً قبل أحد التحمل الطويل. وفي الأسبوع 4 (أسبوع الاستشفاء والتكيف الزائد) حوّل الخميس إلى راحة كاملة.';
@@ -458,12 +453,12 @@ export function buildAllawiConstraintsText(
     `- قاعدة التدرج والتموج الأساسية (علاوي — الفصل الرابع): كل أسبوع له هدف واضح متدرج؛ لا ترفع الحمل في الأسبوع 4 أبداً بل اخفضه لتحقيق التكيف الزائد، ولا تجمع حصتين عاليتي الشدة متتاليتين، واجعل الحصة السادسة (الخميس) إن وُجدت استشفائية خفيفة جداً في Zone 2 فقط.`,
     `- قاعدة إلزامية لحصص الفارتلك والتكرارات (intervals): يجب دائماً كتابة ثلاثة عناصر صريحة داخل mainWorkout: (1) عدد التكرارات، (2) مدة كل تكرار عمل بالدقائق أو الثواني، (3) مدة الراحة/الاستشفاء النشط بين كل تكرار بالدقائق أو الثواني وفق نسبة الكثافة (مثال لهذا المستوى: عند عمل 3 دقائق يكون الاستشفاء بين كل تكرار ${exampleRestLabel} مشي أو هرولة خفيفة). يُمنع تماماً كتابة عبارة «حتى هبوط النبض إلى ...» دون تحديد مدة زمنية ثابتة بالدقائق أو الثواني؛ يمكن إضافة هبوط النبض فقط كمؤشر استرشادي ثانوي.`,
     `- ${tuesdayGymRule}`,
-    `- قاعدة إلزامية ليوم الأحد (كل أسبوع دون استثناء): ${sundayRuleText} اجعل يوم السبت راحة أو استشفاء خفيفاً ويوم الاثنين منخفض الشدة أو متوسطاً حتى لا تتجاور حصتان عاليتا الشدة. اذكر المسافة بالكيلومترات والزمن التقديري والترطيب المنتظم كل 20–25 دقيقة داخل mainWorkout ليوم الأحد.`,
+    `- قاعدة إلزامية ليوم الأحد (كل أسبوع دون استثناء): ${sundayRuleText} ${profile.programType === 'three_day_condensed' ? '' : 'اجعل يوم السبت راحة أو استشفاء خفيفاً ويوم الاثنين منخفض الشدة أو متوسطاً حتى لا تتجاور حصتان عاليتا الشدة. '}اذكر المسافة بالكيلومترات والزمن التقديري والترطيب المنتظم كل 20–25 دقيقة داخل mainWorkout ليوم الأحد.`,
     `- توزيع الأسبوع: ${freqText}`,
     `- خطة التموج الإلزامية للأربعة أسابيع (الأساس لهذا الشهر = ${baseMinutes} دقيقة):`,
     waveLines,
     `- تقييم المخاطر: ${risk.level}. ${highLoadGuard}`,
-    '- كل أسبوع يجب أن يحتوي بالضبط على 7 أيام بالترتيب: الاثنين، الثلاثاء، الأربعاء، الخميس، الجمعة، السبت، الأحد.',
+    daysRuleText,
     '- كل يوم يجب أن يملأ جميع الحقول: day, activity, type, sessionGoal, warmup (خطوات عملية للتسخينات الأولية), mainWorkout (المدة + المسافة ليوم الأحد + تفاصيل العضلات والمجموعات والراحة ليوم الثلاثاء + عدد التكرارات وزمن العمل وزمن الراحة الصريح بالدقائق/الثواني إن كانت الحصة متقطعة + الشدة + نطاق النبض), description, intensity ("low" | "medium" | "high" | "rest"), duration.',
     '- أرجع النتيجة بصيغة JSON مطابقة للمخطط فقط دون أي نص خارجه.',
   ].join('\n');

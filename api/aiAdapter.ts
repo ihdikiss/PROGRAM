@@ -159,7 +159,9 @@ export async function generateInitialProgramWithAdapter(
     model,
     system_instruction: constraints,
     input:
-      'ولّد برنامج الشهر الأول فقط (months بطول 1 يحتوي على month=1 وأربعة أسابيع كاملة weeks من 1 إلى 4، وكل أسبوع يحتوي على 7 أيام بالترتيب الاثنين إلى الأحد). املأ كل الحقول المطلوبة بدقة علمية عملية باللغة العربية الواضحة دون اختصار، وحدد دائماً في حصص التكرارات مدة الراحة بين كل تكرار بالدقائق أو الثواني داخل mainWorkout (ولا تكتفِ بهبوط النبض وحده)، واجعل يوم الثلاثاء جيم تحمل عضلات الأرجل (3 عضلات أساسية دون فشل عضلي) يتبعه يوم الأربعاء فارتلك أو سرعة مقسّمة، واجعل يوم الأحد في كل أسبوع حصة تحمل طويلة قوية بالمسافة المحددة بالكيلومترات (فوق 15 كم للمتوسط والمتقدم والمحترف، ومسافة تقديرية آمنة للمبتدئ).',
+      profile.programType === 'three_day_condensed'
+        ? 'ولّد برنامج الشهر الأول فقط (months بطول 1 يحتوي على month=1 وأربعة أسابيع كاملة weeks من 1 إلى 4، وفي كل أسبوع أرجع فقط 3 أيام تدريب: الثلاثاء، الأربعاء، الأحد — ولا تُضف أيام الراحة الأربعة). املأ كل الحقول بدقة علمية عربية دون اختصار، وحدد دائماً في حصص التكرارات مدة الراحة بين كل تكرار بالدقائق أو الثواني داخل mainWorkout، واجعل يوم الثلاثاء جيم تحمل عضلات الأرجل (3 عضلات أساسية دون فشل عضلي) يتبعه الأربعاء فارتلك أو سرعة مقسّمة، ويوم الأحد حصة تحمل طويلة قوية (فوق 15 كم للمتوسط والمحترف، ومسافة تقديرية آمنة للمبتدئ).'
+        : 'ولّد برنامج الشهر الأول فقط (months بطول 1 يحتوي على month=1 وأربعة أسابيع كاملة weeks من 1 إلى 4، وكل أسبوع يحتوي على 7 أيام بالترتيب الاثنين إلى الأحد). املأ كل الحقول المطلوبة بدقة علمية عملية باللغة العربية الواضحة دون اختصار، وحدد دائماً في حصص التكرارات مدة الراحة بين كل تكرار بالدقائق أو الثواني داخل mainWorkout (ولا تكتفِ بهبوط النبض وحده)، واجعل يوم الثلاثاء جيم تحمل عضلات الأرجل (3 عضلات أساسية دون فشل عضلي) يتبعه يوم الأربعاء فارتلك أو سرعة مقسّمة، واجعل يوم الأحد في كل أسبوع حصة تحمل طويلة قوية بالمسافة المحددة بالكيلومترات (فوق 15 كم للمتوسط والمحترف، ومسافة تقديرية آمنة للمبتدئ).',
     generation_config: { thinking_level: 'low' },
     response_format: {
       type: 'text',
@@ -185,7 +187,17 @@ export async function generateInitialProgramWithAdapter(
 
   return {
     ...parsed,
-    months: parsed.months.map(enforceNoConsecutiveHigh),
+    months: parsed.months.map((m) => {
+      const safe = enforceNoConsecutiveHigh(m);
+      if (profile.programType !== 'three_day_condensed') return safe;
+      return {
+        ...safe,
+        weeks: safe.weeks.map((wk) => ({
+          ...wk,
+          sessions: wk.sessions.filter((s) => s.intensity !== 'rest').slice(0, 3),
+        })),
+      };
+    }),
   };
 }
 
@@ -218,9 +230,11 @@ export async function generateNextMonthWithAdapter(
     model,
     system_instruction: constraints,
     input: [
-      `ولّد خطة الشهر رقم ${safeMonth} بالكامل (month=${safeMonth} مع 4 أسابيع كاملة من 1 إلى 4، وكل أسبوع 7 أيام من الاثنين إلى الأحد).`,
+      profile.programType === 'three_day_condensed'
+        ? `ولّد خطة الشهر رقم ${safeMonth} بالكامل (month=${safeMonth} مع 4 أسابيع كاملة من 1 إلى 4، وفي كل أسبوع أرجع فقط 3 أيام تدريب: الثلاثاء، الأربعاء، الأحد — ولا تُضف أيام الراحة).`
+        : `ولّد خطة الشهر رقم ${safeMonth} بالكامل (month=${safeMonth} مع 4 أسابيع كاملة من 1 إلى 4، وكل أسبوع 7 أيام من الاثنين إلى الأحد).`,
       previousTitle ? `عنوان الشهر السابق كان: ${previousTitle}. طوّر الحمل (+5 دقائق للأساس) وفق قاعدة التموج.` : '',
-      'املأ جميع الحقول بدقة عملية: sessionGoal، warmup، mainWorkout، description، intensity، duration. وحدد دائماً في حصص التكرارات مدة الراحة بين كل تكرار بالدقائق أو الثواني داخل mainWorkout (ولا تكتفِ بهبوط النبض وحده)، واجعل يوم الثلاثاء جيم تحمل عضلات الأرجل (3 عضلات أساسية دون فشل عضلي) يتبعه يوم الأربعاء فارتلك أو سرعة مقسّمة، واجعل يوم الأحد في كل أسبوع حصة تحمل طويلة قوية بالمسافة المحددة بالكيلومترات (فوق 15 كم للمتوسط والمتقدم والمحترف، ومسافة تقديرية آمنة للمبتدئ).',
+      'املأ جميع الحقول بدقة عملية: sessionGoal، warmup، mainWorkout، description، intensity، duration. وحدد دائماً في حصص التكرارات مدة الراحة بين كل تكرار بالدقائق أو الثواني داخل mainWorkout (ولا تكتفِ بهبوط النبض وحده)، واجعل يوم الثلاثاء جيم تحمل عضلات الأرجل (3 عضلات أساسية دون فشل عضلي) يتبعه يوم الأربعاء فارتلك أو سرعة مقسّمة، واجعل يوم الأحد في كل أسبوع حصة تحمل طويلة قوية بالمسافة المحددة بالكيلومترات (فوق 15 كم للمتوسط والمحترف، ومسافة تقديرية آمنة للمبتدئ).',
     ]
       .filter(Boolean)
       .join('\n'),
@@ -247,7 +261,15 @@ export async function generateNextMonthWithAdapter(
     throw err;
   }
 
-  return enforceNoConsecutiveHigh(parsed);
+  const safe = enforceNoConsecutiveHigh(parsed);
+  if (profile.programType !== 'three_day_condensed') return safe;
+  return {
+    ...safe,
+    weeks: safe.weeks.map((wk) => ({
+      ...wk,
+      sessions: wk.sessions.filter((s) => s.intensity !== 'rest').slice(0, 3),
+    })),
+  };
 }
 
 export async function fetchGroundedTrainingTips(

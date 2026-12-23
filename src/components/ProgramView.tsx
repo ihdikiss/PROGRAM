@@ -63,12 +63,18 @@ export default function ProgramView({
     program.months.find((m) => m.month === activeMonthNumber) ??
     program.months[0];
 
+  const getVisibleSessions = (sessions: typeof activeMonth.weeks[number]['sessions']) =>
+    profile.programType === 'three_day_condensed'
+      ? sessions.filter((s) => s.intensity !== 'rest')
+      : sessions;
+
   const getWeekStats = (monthNum: number, weekIndex: number) => {
     const wk = activeMonth?.weeks[weekIndex];
     if (!wk) return { completed: 0, total: 0, pct: 0, required: 0 };
-    const total = wk.sessions.length;
+    const visible = getVisibleSessions(wk.sessions);
+    const total = visible.length;
     // Strict boolean check — NEVER count false/cancelled keys!
-    const completed = wk.sessions.filter(
+    const completed = visible.filter(
       (s) => Boolean(completions[makeCompletionKey(monthNum, wk.week, s.day)]) === true
     ).length;
     const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
@@ -94,13 +100,13 @@ export default function ProgramView({
 
   // Month progress strictly counting Boolean(completions[key]) === true
   const monthTotalSessions = activeMonth.weeks.reduce(
-    (sum, wk) => sum + wk.sessions.length,
+    (sum, wk) => sum + getVisibleSessions(wk.sessions).length,
     0
   );
   const monthCompletedSessions = activeMonth.weeks.reduce(
     (sum, wk) =>
       sum +
-      wk.sessions.filter(
+      getVisibleSessions(wk.sessions).filter(
         (s) =>
           Boolean(completions[makeCompletionKey(activeMonth.month, wk.week, s.day)]) ===
           true
@@ -320,6 +326,7 @@ export default function ProgramView({
           <WeekDisplay
             monthNumber={activeMonth.month}
             weekPlan={activeWeek}
+            programType={profile.programType}
             completions={completions}
             onToggleDay={onToggleDay}
           />

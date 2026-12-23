@@ -2,6 +2,7 @@ import { Activity, CheckCircle2, Clock, Flame, Target } from 'lucide-react';
 import { makeCompletionKey } from '../types/runz';
 import type {
   IntensityLevel,
+  ProgramType,
   SessionCompletionMap,
   WeeklyPlan,
 } from '../types/runz';
@@ -9,6 +10,7 @@ import type {
 interface WeekDisplayProps {
   monthNumber: number;
   weekPlan: WeeklyPlan;
+  programType?: ProgramType;
   completions: SessionCompletionMap;
   onToggleDay: (monthNumber: number, weekNumber: number, dayName: string) => void;
 }
@@ -42,9 +44,15 @@ const INTENSITY_STYLES: Record<
 export default function WeekDisplay({
   monthNumber,
   weekPlan,
+  programType,
   completions,
   onToggleDay,
 }: WeekDisplayProps) {
+  const visibleSessions =
+    programType === 'three_day_condensed'
+      ? weekPlan.sessions.filter((s) => s.intensity !== 'rest')
+      : weekPlan.sessions;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-1 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -57,13 +65,15 @@ export default function WeekDisplay({
           </h3>
         </div>
         <span className="text-xs font-medium text-slate-500 tabular-nums">
-          عدد أيام الأسبوع: {weekPlan.sessions.length} أيام
+          {programType === 'three_day_condensed' || visibleSessions.length === 3
+            ? `أيام التدريب: ${visibleSessions.length} أيام فقط`
+            : `عدد أيام الأسبوع: ${visibleSessions.length} أيام`}
         </span>
       </div>
 
-      {/* Wide 2-column grid showing ALL day instructions clearly */}
+      {/* Wide 2-column grid showing training day instructions clearly */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {weekPlan.sessions.map((session) => {
+        {visibleSessions.map((session) => {
           const key = makeCompletionKey(monthNumber, weekPlan.week, session.day);
           const isCompleted = Boolean(completions[key]) === true;
           const style = INTENSITY_STYLES[session.intensity] ?? INTENSITY_STYLES.low;

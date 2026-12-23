@@ -322,7 +322,7 @@ export function generateDemoMonth(
   const weeks: WeeklyPlan[] = schedule.map((w) => {
     const pattern = getWeekPattern(profile, w.week, risk.isElevated);
     const weekBaseMinutes = Math.round(monthBase * w.multiplier);
-    const sessions: TrainingSession[] = DAYS_OF_WEEK.map((day, idx) =>
+    const allSessions: TrainingSession[] = DAYS_OF_WEEK.map((day, idx) =>
       day === 'الأحد'
         ? buildSundayLongRunSession(
             profile,
@@ -350,6 +350,11 @@ export function generateDemoMonth(
             risk.isElevated
           )
     );
+
+    const sessions =
+      profile.programType === 'three_day_condensed'
+        ? allSessions.filter((s) => s.intensity !== 'rest')
+        : allSessions;
 
     return {
       week: w.week,

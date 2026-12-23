@@ -134,7 +134,12 @@ export async function fetchAthleteProfile(
     age: Number(data.age) || 28,
     weight: Number(data.weight) || 74,
     height: Number(data.height) || 174,
-    skillLevel: data.skill_level || 'beginner',
+    skillLevel:
+      data.skill_level === 'intermediate'
+        ? 'intermediate'
+        : data.skill_level === 'elite' || data.skill_level === 'advanced'
+        ? 'elite'
+        : 'beginner',
     goal: data.goal || 'fitness',
     programType: data.program_type || 'weekly_full',
   };

@@ -1,5 +1,5 @@
 export type Gender = 'male' | 'female';
-export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'elite';
+export type SkillLevel = 'beginner' | 'intermediate' | 'elite';
 export type TrainingGoal = 'fitness' | 'weight_loss' | 'race';
 export type ProgramType = 'weekly_full' | 'three_day_condensed';
 export type PlanType = 'free' | 'premium' | 'admin_demo';
@@ -90,13 +90,12 @@ export const GOAL_LABELS: Record<TrainingGoal, string> = {
 export const LEVEL_LABELS: Record<SkillLevel, string> = {
   beginner: 'مبتدئ (Progression 2:1)',
   intermediate: 'متوسط (Progression 1:1)',
-  advanced: 'متقدم (Progression 1:0.5)',
-  elite: 'محترف (Elite Logic)',
+  elite: 'محترف (Elite 1:0.5)',
 };
 
 export const PROGRAM_TYPE_LABELS: Record<ProgramType, string> = {
-  weekly_full: 'برنامج أسبوعي كامل (5-6 أيام)',
-  three_day_condensed: 'برنامج مكثف ثلاث أيام فقط (Low Frequency)',
+  weekly_full: 'برنامج أسبوعي كامل (5–6 أيام تدريب)',
+  three_day_condensed: 'برنامج مكثف ثلاث أيام فقط (3 أيام تدريب)',
 };
 
 export function makeCompletionKey(month: number, week: number, day: string): string {
