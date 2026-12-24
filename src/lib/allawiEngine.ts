@@ -1,5 +1,6 @@
 import type {
   SkillLevel,
+  StrengthExercise,
   TrainingGoal,
   UserProfileInput,
 } from '../types/runz.ts';
@@ -50,6 +51,7 @@ export interface TuesdayGymSpec {
   durationMinutes: number;
   loadGuidance: string;
   muscles: string[];
+  exercises: StrengthExercise[];
 }
 
 export const BASE_VOLUME_MINUTES: Record<SkillLevel, number> = {
@@ -281,45 +283,111 @@ export function getTuesdayGymSpec(
   isElevatedRisk: boolean
 ): TuesdayGymSpec {
   const isRecoveryWeek = weekNumber === 4;
-  const muscles = [
-    'العضلات الألوية (Glutes — مثل جسر الحوض أو الاندفاع الثابت)',
-    'الفخذ الخلفي والأمامي (Hamstrings & Quads — مثل السكوات أو الديدليفت الروماني الخفيف)',
-    'السمانة والنعلية (Calves / Soleus — رفع الكعبين ببطء وثبات)',
+  const isGentle = isRecoveryWeek || skillLevel === 'beginner' || isElevatedRisk;
+  const isElite = !isGentle && skillLevel === 'elite';
+
+  const sets = isRecoveryWeek ? 2 : isElite ? 4 : 3;
+  const restShort = isGentle ? '45 ثانية' : isElite ? '30 ثانية' : '45 ثانية';
+  const restStd = isGentle ? '60 ثانية' : '45 ثانية';
+
+  const exercises: StrengthExercise[] = [
+    {
+      id: 'bodyweight_squats',
+      nameAr: 'تمرين القرفصاء',
+      nameEn: 'Bodyweight Squats',
+      sets,
+      reps: isGentle ? '15 تكراراً' : isElite ? '25 تكراراً' : '20 تكراراً',
+      rest: restStd,
+      cue: 'القدم بعرض الكتفين، ادفع الورك للخلف والظهر مستقيم.',
+    },
+    {
+      id: 'lunges',
+      nameAr: 'تمرين الطعنات',
+      nameEn: 'Lunges',
+      sets,
+      reps: isGentle
+        ? '10 تكرارات لكل رجل'
+        : isElite
+        ? '16 تكراراً لكل رجل'
+        : '14 تكراراً لكل رجل',
+      rest: restStd,
+      cue: 'الجذع منتصب، والركبة الأمامية بزاوية 90° فوق الكاحل.',
+    },
+    {
+      id: 'single_leg_bridge',
+      nameAr: 'جسر الورك برجل واحدة',
+      nameEn: 'Single-Leg Glute Bridge',
+      sets,
+      reps: isGentle
+        ? '12 تكراراً لكل رجل'
+        : isElite
+        ? '20 تكراراً لكل رجل'
+        : '15 تكراراً لكل رجل',
+      rest: restShort,
+      cue: 'ارفع الورك بخط مستقيم مع الكتف وثبّت ثانية بالأعلى.',
+    },
+    {
+      id: 'step_ups',
+      nameAr: 'التسلق / صعود الدرج',
+      nameEn: 'Step-Ups',
+      sets,
+      reps: isGentle
+        ? '10 تكرارات لكل رجل'
+        : isElite
+        ? '18 تكراراً لكل رجل'
+        : '14 تكراراً لكل رجل',
+      rest: restStd,
+      cue: 'ادفع بكعب القدم العلوية واصعد بثبات دون ميلان.',
+    },
+    {
+      id: 'lateral_squat_walk',
+      nameAr: 'مشية السلطعون / القرفصاء الجانبي الثابت',
+      nameEn: 'Lateral Squat Walk',
+      sets,
+      reps: isGentle
+        ? '12 خطوة لكل جهة'
+        : isElite
+        ? '20 خطوة لكل جهة'
+        : '15 خطوة لكل جهة',
+      rest: restShort,
+      cue: 'حافظ على ثني خفيف بالركبتين وتحرّك جانبياً بثبات الحوض.',
+    },
   ];
 
-  if (isRecoveryWeek || skillLevel === 'beginner' || isElevatedRisk) {
+  const muscles = exercises.map((ex) => `${ex.nameAr} (${ex.nameEn})`);
+
+  if (isGentle) {
     return {
-      sets: isRecoveryWeek ? 2 : 3,
-      repsLabel: '12–15 تكراراً',
-      restBetweenSetsLabel: 'دقيقة واحدة (60 ثانية)',
+      sets,
+      repsLabel: '10–15 تكراراً',
+      restBetweenSetsLabel: restStd,
       durationMinutes: isRecoveryWeek ? 25 : 30,
-      loadGuidance:
-        'وزن الجسم أو مقاومة خفيفة جداً — يُمنع الوصول للفشل العضلي (اترك 3 تكرارات احتياطاً في كل مجموعة).',
+      loadGuidance: 'وزن الجسم فقط، دون فشل عضلي (احتياطي 3 تكرارات).',
       muscles,
+      exercises,
     };
   }
 
   if (skillLevel === 'intermediate') {
     return {
-      sets: 3,
-      repsLabel: '12–15 تكراراً',
-      restBetweenSetsLabel: 'دقيقة واحدة (60 ثانية)',
+      sets,
+      repsLabel: '14–20 تكراراً',
+      restBetweenSetsLabel: restStd,
       durationMinutes: 35,
-      loadGuidance:
-        'وزن خفيف إلى متوسط لتحمل القوة — يُمنع الوصول للفشل العضلي (احتياطي 2–3 تكرارات لتجهيز الأرجل لحصة الأربعاء).',
+      loadGuidance: 'وزن الجسم أو وزن خفيف، دون فشل عضلي (احتياطي 2–3 تكرارات).',
       muscles,
+      exercises,
     };
   }
 
-  // elite
   return {
-    sets: 3,
-    repsLabel: '12–16 تكراراً',
-    restBetweenSetsLabel: 'دقيقة و30 ثانية (90 ثانية)',
+    sets,
+    repsLabel: '16–25 تكراراً',
+    restBetweenSetsLabel: restStd,
     durationMinutes: 40,
-    loadGuidance:
-      'وزن متوسط متحكَّم فيه بتكنيك نظيف — يُمنع تماماً الوصول للفشل العضلي (احتياطي 2–3 تكرارات لتحقيق التحويل العصبي العضلي لحصة الأربعاء).',
+    loadGuidance: 'وزن الجسم أو وزن خفيف بتكرارات عالية، دون فشل عضلي (احتياطي 2–3 تكرارات).',
     muscles,
+    exercises,
   };
 }
 
@@ -429,12 +497,15 @@ export function buildAllawiConstraintsText(
       : `حصة يوم الأحد الإلزامية (حصة تحمل قوية بأطول مسافة ممكنة — يجب أن تتجاوز 15 كم في كل أسبوع): ${sundayLongRunLines}.`;
 
   const tuesdayGym = getTuesdayGymSpec(profile.skillLevel, 1, risk.isElevated);
+  const tuesdayExercisesSummary = tuesdayGym.exercises
+    .map((e) => `${e.nameAr} (${e.nameEn}): ${e.sets}×${e.reps} راحة ${e.rest}`)
+    .join(' | ');
   const tuesdayGymRule =
     profile.programType === 'three_day_condensed'
-      ? `قاعدة إلزامية للبرنامج المكثف (3 أيام فقط): اجعل يوم **الثلاثاء** حصة جيم لتحمل عضلات الأرجل (العضلات الألوية، الفخذ الأمامي والخلفي، السمانة والنعلية) — ${tuesdayGym.sets} مجموعات × ${tuesdayGym.repsLabel} لكل عضلة مع راحة محددة بين كل مجموعة (${tuesdayGym.restBetweenSetsLabel}) — **دون الوصول للفشل العضلي** (اترك 2–3 تكرارات احتياطاً). واجعل يوم **الخميس** حصة **فارتلك أو سرعة مقسّمة** بزمن عمل وراحة محددة بالدقائق/الثواني، ويوم **الأحد** حصة التحمل الطويلة القوية، ولا تضف أي أيام أخرى في مصفوفة sessions غير الثلاثاء والخميس والأحد.`
+      ? `قاعدة إلزامية للبرنامج المكثف (3 أيام فقط): اجعل يوم **الثلاثاء** حصة تقوية تحمل عضلات الأرجل بوزن الجسم أو وزن خفيف وبتكرارات عالية دون فشل عضلي ودون حشو، بالتمارين الخمسة التالية فقط: ${tuesdayExercisesSummary}. واجعل يوم **الخميس** حصة **فارتلك أو سرعة مقسّمة** بزمن عمل وراحة محددة بالدقائق/الثواني، ويوم **الأحد** حصة التحمل الطويلة القوية، ولا تضف أي أيام أخرى في sessions.`
       : profile.skillLevel === 'beginner' || risk.isElevated
-      ? `قاعدة إلزامية ليوم الثلاثاء يتبعه الأربعاء: اجعل يوم **الثلاثاء** حصة جيم لتحمل عضلات الأرجل (العضلات الألوية، الفخذ الأمامي والخلفي، السمانة والنعلية) — ${tuesdayGym.sets} مجموعات × ${tuesdayGym.repsLabel} لكل عضلة مع راحة محددة بين كل مجموعة (${tuesdayGym.restBetweenSetsLabel}) — **دون الوصول للفشل العضلي** (اترك 2–3 تكرارات احتياطاً). واجعل يوم **الأربعاء** مباشرة بعدها حصة **فارتلك أو سرعة مقسّمة** بزمن عمل وراحة محددة بالدقائق/الثواني، ثم الخميس راحة لحماية المفاصل والجمعة جري خفيف والسبت راحة قبل أحد التحمل الطويل.`
-      : `قاعدة إلزامية ليوم الثلاثاء يتبعه الأربعاء: اجعل يوم **الثلاثاء** حصة جيم لتحمل عضلات الأرجل (العضلات الألوية، الفخذ الأمامي والخلفي، السمانة والنعلية) — ${tuesdayGym.sets} مجموعات × ${tuesdayGym.repsLabel} لكل عضلة مع راحة محددة بين كل مجموعة (${tuesdayGym.restBetweenSetsLabel}) — **دون الوصول للفشل العضلي** (اترك 2–3 تكرارات احتياطاً). واجعل يوم **الأربعاء** مباشرة بعدها حصة **فارتلك أو سرعة مقسّمة** بزمن عمل وراحة محددة بالدقائق/الثواني، وفي الأسابيع 1–3 (البرنامج الكامل) اجعل الخميس جرياً استشفائياً خفيفاً جداً في Zone 2 (20–30 دقيقة لتنشيط الاستشفاء وإكمال 6 أيام تدريب) والجمعة خفيفاً والسبت راحة/استشفاء نشط خفيف جداً قبل أحد التحمل الطويل. وفي الأسبوع 4 (أسبوع الاستشفاء والتكيف الزائد) حوّل الخميس إلى راحة كاملة.`;
+      ? `قاعدة إلزامية ليوم الثلاثاء يتبعه الأربعاء: اجعل يوم **الثلاثاء** حصة تقوية تحمل عضلات الأرجل بوزن الجسم فقط وبتكرارات عالية دون فشل عضلي ودون حشو، بالتمارين الخمسة التالية فقط: ${tuesdayExercisesSummary}. واجعل يوم **الأربعاء** مباشرة بعدها حصة **فارتلك أو سرعة مقسّمة** بزمن عمل وراحة محددة بالدقائق/الثواني، ثم الخميس راحة والجمعة جري خفيف والسبت راحة قبل أحد التحمل الطويل.`
+      : `قاعدة إلزامية ليوم الثلاثاء يتبعه الأربعاء: اجعل يوم **الثلاثاء** حصة تقوية تحمل عضلات الأرجل بوزن الجسم أو وزن خفيف وبتكرارات عالية دون فشل عضلي ودون حشو، بالتمارين الخمسة التالية فقط: ${tuesdayExercisesSummary}. واجعل يوم **الأربعاء** مباشرة بعدها حصة **فارتلك أو سرعة مقسّمة** بزمن عمل وراحة محددة بالدقائق/الثواني، وفي الأسابيع 1–3 (البرنامج الكامل) اجعل الخميس جرياً استشفائياً خفيفاً جداً في Zone 2 (20–30 دقيقة لتنشيط الاستشفاء وإكمال 6 أيام تدريب) والجمعة خفيفاً والسبت راحة قبل أحد التحمل الطويل، وفي الأسبوع 4 حوّل الخميس إلى راحة كاملة.`;
 
   return [
     'أنت خبير تدريب جري عربي تعمل حصرياً داخل إطار القوانين الفسيولوجية لكتاب «علم التدريب الرياضي» للدكتور محمد حسن علاوي (الفصل الرابع — حمل التدريب).',

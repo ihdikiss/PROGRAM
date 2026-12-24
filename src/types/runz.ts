@@ -15,6 +15,23 @@ export interface UserProfileInput {
   programType: ProgramType;
 }
 
+export type StrengthExerciseId =
+  | 'bodyweight_squats'
+  | 'lunges'
+  | 'single_leg_bridge'
+  | 'step_ups'
+  | 'lateral_squat_walk';
+
+export interface StrengthExercise {
+  id: StrengthExerciseId;
+  nameAr: string;
+  nameEn: string;
+  sets: number;
+  reps: string;
+  rest: string;
+  cue: string;
+}
+
 export interface TrainingSession {
   day: string;
   activity: string;
@@ -25,6 +42,7 @@ export interface TrainingSession {
   description: string;
   intensity: IntensityLevel;
   duration: string;
+  exercises?: StrengthExercise[];
 }
 
 export interface WeeklyPlan {

@@ -327,6 +327,7 @@ export default function ProgramView({
             monthNumber={activeMonth.month}
             weekPlan={activeWeek}
             programType={profile.programType}
+            skillLevel={profile.skillLevel}
             completions={completions}
             onToggleDay={onToggleDay}
           />

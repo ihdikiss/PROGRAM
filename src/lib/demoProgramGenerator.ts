@@ -34,22 +34,26 @@ function buildTuesdayGymSession(
 ): TrainingSession {
   const spec = getTuesdayGymSpec(profile.skillLevel, weekNumber, isElevatedRisk);
   const safeIntensity: IntensityLevel = intensity === 'high' ? 'medium' : intensity === 'rest' ? 'low' : intensity;
-  const recoveryTag = weekNumber === 4 ? ' (أسبوع استشفاء مخفّف)' : '';
+  const recoveryTag = weekNumber === 4 ? ' (استشفاء مخفّف)' : '';
 
   const speedDayName =
     profile.programType === 'three_day_condensed' ? 'الخميس' : 'الأربعاء';
 
+  const compactSummary = spec.exercises
+    .map((ex, i) => `${i + 1}) ${ex.nameAr} (${ex.nameEn}): ${ex.sets}×${ex.reps} · راحة ${ex.rest}`)
+    .join('\n');
+
   return {
     day: 'الثلاثاء',
-    activity: `جيم تحمل عضلات الأرجل (دون فشل عضلي)${recoveryTag}`,
-    type: 'تقوية تحمل عضلي للأرجل (تحويل عصبي عضلي)',
-    sessionGoal: `تقوية أهم 3 عضلات لتحمل الجري دون الوصول للفشل العضلي لرفع الاقتصاد الحركي وتجهيز الأرجل لحصة الفارتلك/السرعة يوم ${speedDayName}.`,
-    warmup:
-      '8 دقائق إحماء عام: 4 دقائق مشي نشط أو دراجة ثابتة خفيفة + حركة مفصلية للحوض والركبتين والكاحلين + 1×10 سكوات بوزن الجسم دون وزن.',
-    mainWorkout: `التمارين الثلاثة الأساسية (${spec.sets} مجموعات × ${spec.repsLabel} لكل عضلة، وراحة محددة بين كل مجموعة: ${spec.restBetweenSetsLabel}):\n1) ${spec.muscles[0]}.\n2) ${spec.muscles[1]}.\n3) ${spec.muscles[2]}.\nقاعدة الأداء: ${spec.loadGuidance} اختم بـ 5 دقائق إطالات خفيفة للأرجل.`,
-    description: `جيم تحمل عضلي (3 عضلات أساسية × ${spec.sets} مجموعات × ${spec.repsLabel} مع راحة ${spec.restBetweenSetsLabel}) دون فشل عضلي تمهيداً ليوم ${speedDayName}.`,
+    activity: `تقوية وتحمل عضلات الأرجل${recoveryTag}`,
+    type: 'وزن الجسم أو وزن خفيف · تكرارات عالية',
+    sessionGoal: `رفع تحمل عضلات الأرجل دون فشل عضلي تمهيداً لحصة ${speedDayName}.`,
+    warmup: '5 دقائق مشي خفيف + تحريك مفصلي للحوض والركبتين والكاحلين.',
+    mainWorkout: `${spec.loadGuidance}\n${compactSummary}`,
+    description: `5 تمارين لتحمل الأرجل بوزن الجسم أو وزن خفيف دون فشل عضلي.`,
     intensity: safeIntensity,
     duration: `${spec.durationMinutes} دقيقة`,
+    exercises: spec.exercises,
   };
 }
 

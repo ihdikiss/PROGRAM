@@ -1,16 +1,20 @@
 import { Activity, CheckCircle2, Clock, Flame, Target } from 'lucide-react';
+import { getTuesdayGymSpec } from '../lib/allawiEngine';
 import { makeCompletionKey } from '../types/runz';
 import type {
   IntensityLevel,
   ProgramType,
   SessionCompletionMap,
+  SkillLevel,
   WeeklyPlan,
 } from '../types/runz';
+import StrengthExercisesList from './StrengthExercisesList';
 
 interface WeekDisplayProps {
   monthNumber: number;
   weekPlan: WeeklyPlan;
   programType?: ProgramType;
+  skillLevel?: SkillLevel;
   completions: SessionCompletionMap;
   onToggleDay: (monthNumber: number, weekNumber: number, dayName: string) => void;
 }
@@ -45,6 +49,7 @@ export default function WeekDisplay({
   monthNumber,
   weekPlan,
   programType,
+  skillLevel = 'intermediate',
   completions,
   onToggleDay,
 }: WeekDisplayProps) {
@@ -148,15 +153,49 @@ export default function WeekDisplay({
                 </p>
               </div>
 
-              {/* 4) Section 2: Main Workout */}
+              {/* 4) Section 2: Main Workout / Strength Exercises */}
               <div className="rounded-2xl border border-slate-200/80 bg-slate-50 p-3.5">
-                <p className="flex items-center gap-1.5 text-xs font-black text-slate-900">
-                  <Activity className="h-4 w-4 shrink-0 text-green-600" />
-                  2. الهدف الأساسي من الحصة
-                </p>
-                <p className="mt-1.5 text-xs leading-6 text-slate-700">
-                  {session.mainWorkout || session.description}
-                </p>
+                {(() => {
+                  const isStrengthSession =
+                    (session.exercises && session.exercises.length > 0) ||
+                    (session.day === 'الثلاثاء' &&
+                      (session.activity.includes('جيم') ||
+                        session.activity.includes('تقوية') ||
+                        session.type.includes('عضلي')));
+
+                  if (isStrengthSession) {
+                    const spec = getTuesdayGymSpec(skillLevel, weekPlan.week, false);
+                    const list =
+                      session.exercises && session.exercises.length > 0
+                        ? session.exercises
+                        : spec.exercises;
+
+                    return (
+                      <>
+                        <p className="mb-2.5 flex items-center gap-1.5 text-xs font-black text-slate-900">
+                          <Activity className="h-4 w-4 shrink-0 text-green-600" />
+                          2. التمارين الأساسية (اضغط «الصورة» لشرح الحركة)
+                        </p>
+                        <StrengthExercisesList
+                          exercises={list}
+                          loadNote={spec.loadGuidance}
+                        />
+                      </>
+                    );
+                  }
+
+                  return (
+                    <>
+                      <p className="flex items-center gap-1.5 text-xs font-black text-slate-900">
+                        <Activity className="h-4 w-4 shrink-0 text-green-600" />
+                        2. الهدف الأساسي من الحصة
+                      </p>
+                      <p className="mt-1.5 text-xs leading-6 text-slate-700 whitespace-pre-line">
+                        {session.mainWorkout || session.description}
+                      </p>
+                    </>
+                  );
+                })()}
               </div>
             </article>
           );
