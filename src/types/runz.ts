@@ -71,8 +71,6 @@ export interface AuthSession {
   username: string;
   email: string;
   phone?: string;
-  planType: PlanType;
-  isDemo: boolean;
 }
 
 export interface SavedProgramRow {

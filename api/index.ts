@@ -20,7 +20,7 @@ function mapApiError(error: unknown): { status: number; message: string } {
     return {
       status: 403,
       message:
-        'مفتاح خدمة الذكاء الاصطناعي غير صالح أو يفتقر للصلاحية. يرجى التحقق من Settings > Secrets أو تجربة وضع الأدمن التجريبي.',
+        'مفتاح خدمة الذكاء الاصطناعي غير صالح أو يفتقر للصلاحية. يرجى التحقق من إعدادات الخادم.',
     };
   }
   if (raw.includes('RESOURCE_EXHAUSTED') || statusProp === 429) {

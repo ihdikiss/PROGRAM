@@ -76,8 +76,8 @@ export default function WeekDisplay({
         </span>
       </div>
 
-      {/* Wide 2-column grid showing training day instructions clearly */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      {/* Mobile-first 1-col grid expanding to 2-col on md+ */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
         {visibleSessions.map((session) => {
           const key = makeCompletionKey(monthNumber, weekPlan.week, session.day);
           const isCompleted = Boolean(completions[key]) === true;
@@ -86,11 +86,13 @@ export default function WeekDisplay({
           return (
             <article
               key={key}
-              className={`bento-card flex flex-col gap-4 p-5 transition-all ${
-                isCompleted ? 'ring-2 ring-green-500/60' : ''
+              className={`bento-card flex flex-col gap-3.5 p-4 transition-all sm:gap-4 sm:p-5 ${
+                isCompleted
+                  ? 'border-emerald-400 bg-emerald-50/20 ring-2 ring-emerald-500/30'
+                  : ''
               }`}
             >
-              {/* 1) Card header: Day, Intensity, Duration, Complete Button */}
+              {/* 1) Card header: Day, Intensity, Duration */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-lg bg-slate-950 px-2.5 py-1 text-xs font-bold text-white">
@@ -102,31 +104,16 @@ export default function WeekDisplay({
                     <span className={`h-2 w-2 rounded-full ${style.dot}`} />
                     {style.label}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 tabular-nums">
-                    <Clock className="h-3.5 w-3.5" />
-                    {session.duration}
-                  </span>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    onToggleDay(monthNumber, weekPlan.week, session.day)
-                  }
-                  className={`no-print inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
-                    isCompleted
-                      ? 'bg-green-500 text-black hover:bg-green-400'
-                      : 'bg-slate-900 text-white hover:bg-slate-700'
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {isCompleted ? 'تم الإنجاز' : 'إتمام اليوم'}
-                </button>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 tabular-nums">
+                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  {session.duration}
+                </span>
               </div>
 
               {/* 2) Activity Title + Type + Prominent sessionGoal box */}
               <div>
-                <h4 className="font-display text-lg font-black text-slate-950">
+                <h4 className="font-display text-lg font-black leading-snug text-slate-950">
                   {session.activity}
                 </h4>
                 <p className="text-xs font-medium text-slate-500">{session.type}</p>
@@ -143,7 +130,7 @@ export default function WeekDisplay({
               </div>
 
               {/* 3) Section 1: Initial Warmup */}
-              <div className="rounded-2xl border border-amber-200/70 bg-amber-50/70 p-3.5">
+              <div className="rounded-2xl border border-amber-200/70 bg-amber-50/70 p-3 sm:p-3.5">
                 <p className="flex items-center gap-1.5 text-xs font-black text-amber-900">
                   <Flame className="h-4 w-4 shrink-0 text-amber-600" />
                   1. التسخينات الأولية
@@ -154,7 +141,7 @@ export default function WeekDisplay({
               </div>
 
               {/* 4) Section 2: Main Workout / Strength Exercises */}
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 p-3.5">
+              <div className="flex-1 rounded-2xl border border-slate-200/80 bg-slate-50 p-3 sm:p-3.5">
                 {(() => {
                   const isStrengthSession =
                     (session.exercises && session.exercises.length > 0) ||
@@ -190,13 +177,34 @@ export default function WeekDisplay({
                         <Activity className="h-4 w-4 shrink-0 text-green-600" />
                         2. الهدف الأساسي من الحصة
                       </p>
-                      <p className="mt-1.5 text-xs leading-6 text-slate-700 whitespace-pre-line">
+                      <p className="mt-1.5 whitespace-pre-line text-xs leading-6 text-slate-700">
                         {session.mainWorkout || session.description}
                       </p>
                     </>
                   );
                 })()}
               </div>
+
+              {/* 5) Tactile Thumb-Zone Completion Button */}
+              <button
+                type="button"
+                aria-pressed={isCompleted}
+                onClick={() =>
+                  onToggleDay(monthNumber, weekPlan.week, session.day)
+                }
+                className={`no-print mt-1 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl text-sm font-black transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2 ${
+                  isCompleted
+                    ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 active:scale-[0.99]'
+                    : 'border-b-4 border-green-700 bg-green-500 text-slate-950 shadow-md shadow-green-500/25 hover:bg-green-400 active:translate-y-[2px] active:border-b-2 active:shadow-sm'
+                }`}
+              >
+                <CheckCircle2
+                  className={`h-5 w-5 shrink-0 ${
+                    isCompleted ? 'text-emerald-600' : 'text-slate-950'
+                  }`}
+                />
+                <span>{isCompleted ? 'تم إنجاز اليوم ✓' : 'إتمام اليوم'}</span>
+              </button>
             </article>
           );
         })}

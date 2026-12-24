@@ -1,14 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogOut, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronDown, HeartPulse, LogOut, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import HealthReportModal from './components/HealthReportModal';
 import LandingPage from './components/LandingPage';
 import ProgramView from './components/ProgramView';
 import UserForm from './components/UserForm';
-import {
-  generateDemoInitialProgram,
-  generateDemoMonth,
-} from './lib/demoProgramGenerator';
 import {
   fetchActiveProgram,
   fetchAthleteProfile,
@@ -28,11 +24,6 @@ import type {
   UserProfileInput,
 } from './types/runz';
 
-const DEMO_SESSION_KEY = 'RUNZ_DEMO_SESSION';
-const DEMO_PROGRAM_KEY = 'RUNZ_DEMO_PROGRAM';
-const DEMO_COMPLETIONS_KEY = 'RUNZ_DEMO_COMPLETIONS';
-const DEMO_PROFILE_KEY = 'RUNZ_DEMO_PROFILE';
-
 const DEFAULT_PROFILE: UserProfileInput = {
   gender: 'male',
   age: 29,
@@ -42,16 +33,6 @@ const DEFAULT_PROFILE: UserProfileInput = {
   goal: 'fitness',
   programType: 'weekly_full',
 };
-
-function safeReadJson<T>(key: string): T | null {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-}
 
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -65,6 +46,8 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isGeneratingMonth, setIsGeneratingMonth] = useState(false);
   const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [welcomeText, setWelcomeText] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
@@ -83,26 +66,35 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [welcomeText]);
 
-  // Hydrate demo session or Supabase session on boot
+  // Close account dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isAccountMenuOpen]);
+
+  // Hydrate Supabase session on boot
   useEffect(() => {
     let mounted = true;
 
     async function hydrate() {
-      const demoSession = safeReadJson<AuthSession>(DEMO_SESSION_KEY);
-      if (demoSession && demoSession.isDemo) {
-        if (!mounted) return;
-        setSession(demoSession);
-        const savedDemoProfile = safeReadJson<UserProfileInput>(DEMO_PROFILE_KEY);
-        if (savedDemoProfile) setProfile(savedDemoProfile);
-        const savedDemoProgram = safeReadJson<CoachingProgram>(DEMO_PROGRAM_KEY);
-        if (savedDemoProgram) setProgram(savedDemoProgram);
-        const savedDemoCompletions =
-          safeReadJson<SessionCompletionMap>(DEMO_COMPLETIONS_KEY);
-        if (savedDemoCompletions) setCompletions(savedDemoCompletions);
-        setInitializing(false);
-        return;
-      }
-
       if (supabase) {
         const { data } = await supabase.auth.getSession();
         const user = data.session?.user;
@@ -111,26 +103,15 @@ export default function App() {
             (user.user_metadata?.username as string | undefined) ||
             user.email?.split('@')[0] ||
             'العداء';
-          let planType: AuthSession['planType'] =
-            user.user_metadata?.registration_type === 'premium'
-              ? 'premium'
-              : 'free';
 
           const { data: profileRow } = await supabase
             .from('profiles')
-            .select('username, plan_type, phone')
+            .select('username, phone')
             .eq('id', user.id)
             .maybeSingle();
 
-          if (profileRow) {
-            if (profileRow.username) username = profileRow.username;
-            if (
-              profileRow.plan_type === 'premium' ||
-              profileRow.plan_type === 'admin_demo' ||
-              profileRow.plan_type === 'free'
-            ) {
-              planType = profileRow.plan_type;
-            }
+          if (profileRow?.username) {
+            username = profileRow.username;
           }
 
           const hydrated: AuthSession = {
@@ -138,8 +119,6 @@ export default function App() {
             username,
             email: user.email ?? '',
             phone: profileRow?.phone ?? (user.user_metadata?.phone as string | undefined),
-            planType,
-            isDemo: false,
           };
           setSession(hydrated);
 
@@ -172,7 +151,7 @@ export default function App() {
     setBanner(null);
     triggerWelcome(nextSession.username);
 
-    if (!nextSession.isDemo && supabase) {
+    if (supabase) {
       try {
         const [savedProfile, savedProg] = await Promise.all([
           fetchAthleteProfile(nextSession.userId),
@@ -201,33 +180,9 @@ export default function App() {
     }
   };
 
-  const handleEnterDemo = () => {
-    const demoSession: AuthSession = {
-      userId: 'admin-demo-local',
-      username: 'الأدمن',
-      email: 'demo@runz.local',
-      planType: 'admin_demo',
-      isDemo: true,
-    };
-    window.localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(demoSession));
-    setSession(demoSession);
-    setBanner(null);
-
-    const savedDemoProfile = safeReadJson<UserProfileInput>(DEMO_PROFILE_KEY);
-    if (savedDemoProfile) setProfile(savedDemoProfile);
-    const savedDemoProgram = safeReadJson<CoachingProgram>(DEMO_PROGRAM_KEY);
-    if (savedDemoProgram) setProgram(savedDemoProgram);
-    const savedDemoCompletions =
-      safeReadJson<SessionCompletionMap>(DEMO_COMPLETIONS_KEY);
-    if (savedDemoCompletions) setCompletions(savedDemoCompletions);
-
-    triggerWelcome(demoSession.username);
-  };
-
   const handleLogout = async () => {
-    if (session?.isDemo) {
-      window.localStorage.removeItem(DEMO_SESSION_KEY);
-    } else if (supabase) {
+    setIsAccountMenuOpen(false);
+    if (supabase) {
       await supabase.auth.signOut();
     }
     setSession(null);
@@ -244,36 +199,26 @@ export default function App() {
     setBanner(null);
 
     try {
-      let generated: CoachingProgram;
-
-      if (session.isDemo) {
-        generated = generateDemoInitialProgram(profile);
-        window.localStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify(profile));
-        window.localStorage.setItem(DEMO_PROGRAM_KEY, JSON.stringify(generated));
-        window.localStorage.setItem(DEMO_COMPLETIONS_KEY, JSON.stringify({}));
-        setProgramId('demo-program-1');
-      } else {
-        const res = await fetch('/api/gemini/generate-initial', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ profile }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error || 'تعذّر توليد البرنامج التدريبي.');
-        }
-        generated = data.program as CoachingProgram;
-
-        await upsertAthleteProfile(session.userId, profile);
-        const newId = await saveNewActiveProgram(session.userId, generated);
-        setProgramId(newId);
+      const res = await fetch('/api/gemini/generate-initial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'تعذّر توليد البرنامج التدريبي.');
       }
+      const generated = data.program as CoachingProgram;
+
+      await upsertAthleteProfile(session.userId, profile);
+      const newId = await saveNewActiveProgram(session.userId, generated);
+      setProgramId(newId);
 
       setProgram(generated);
       setCompletions({});
       setBanner({
         type: 'success',
-        text: 'تم استخراج البرنامج العلمي بنجاح بناءً على أسس حمل التدريب للدكتور علاوي.',
+        text: 'تم تجهيز برنامجك التدريبي بنجاح.',
       });
     } catch (err) {
       setBanner({
@@ -294,27 +239,21 @@ export default function App() {
     setBanner(null);
 
     try {
-      let nextMonth: MonthlyPlan;
       const previousTitle = program.months[program.months.length - 1]?.title;
-
-      if (session.isDemo) {
-        nextMonth = generateDemoMonth(profile, nextMonthNumber);
-      } else {
-        const res = await fetch('/api/gemini/generate-month', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            profile,
-            monthNumber: nextMonthNumber,
-            previousTitle,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error || 'تعذّر توليد خطة الشهر التالي.');
-        }
-        nextMonth = data.month as MonthlyPlan;
+      const res = await fetch('/api/gemini/generate-month', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profile,
+          monthNumber: nextMonthNumber,
+          previousTitle,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'تعذّر توليد خطة الشهر التالي.');
       }
+      const nextMonth = data.month as MonthlyPlan;
 
       const updatedProgram: CoachingProgram = {
         ...program,
@@ -323,18 +262,13 @@ export default function App() {
 
       setProgram(updatedProgram);
 
-      if (session.isDemo) {
-        window.localStorage.setItem(
-          DEMO_PROGRAM_KEY,
-          JSON.stringify(updatedProgram)
-        );
-      } else if (programId) {
+      if (programId) {
         await updateActiveProgramJson(programId, session.userId, updatedProgram);
       }
 
       setBanner({
         type: 'success',
-        text: `تم فتح هدف الشهر ${nextMonthNumber} بنجاح وفق التدرج الصاعد (+5 دقائق للأساس).`,
+        text: `تم فتح الشهر ${nextMonthNumber} بنجاح مع رفع التدرج التدريبي.`,
       });
     } catch (err) {
       setBanner({
@@ -362,9 +296,7 @@ export default function App() {
     };
     setCompletions(updated);
 
-    if (session.isDemo) {
-      window.localStorage.setItem(DEMO_COMPLETIONS_KEY, JSON.stringify(updated));
-    } else if (programId) {
+    if (programId) {
       void upsertSessionCompletion({
         userId: session.userId,
         programId,
@@ -381,10 +313,6 @@ export default function App() {
     setProgramId(null);
     setCompletions({});
     setBanner(null);
-    if (session?.isDemo) {
-      window.localStorage.removeItem(DEMO_PROGRAM_KEY);
-      window.localStorage.removeItem(DEMO_COMPLETIONS_KEY);
-    }
   };
 
   if (initializing) {
@@ -419,150 +347,204 @@ export default function App() {
       </AnimatePresence>
 
       {!session ? (
-        <LandingPage
-          onLoginSuccess={(s) => void handleLoginSuccess(s)}
-          onEnterDemo={handleEnterDemo}
-        />
+        <LandingPage onLoginSuccess={(s) => void handleLoginSuccess(s)} />
       ) : (
-        <div className="min-h-screen bg-slate-100 px-3 py-6 sm:px-6 md:py-10">
-          <div className="mx-auto max-w-6xl rounded-[2.5rem] border-[10px] border-slate-200 bg-slate-50 p-6 shadow-2xl md:p-10">
-            {/* Header */}
-            <header className="no-print mb-8 flex flex-col gap-5 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h1 className="font-display text-4xl font-black italic tracking-tighter text-slate-950 sm:text-5xl">
-                  RUNZ<span className="text-green-500">.ENGINE</span>
-                </h1>
-                <p className="mt-1.5 text-xs font-medium text-slate-600 sm:text-sm">
-                  المحرك التدريبي العلمي القائم على أسس &quot;حمل التدريب&quot; للدكتور علاوي
-                </p>
-              </div>
+        <div className="min-h-screen bg-slate-50 md:bg-slate-100 md:px-6 md:py-8">
+          <div className="mx-auto min-h-screen max-w-6xl bg-slate-50 md:min-h-0 md:rounded-[2.25rem] md:border-[6px] md:border-slate-200 md:p-8 md:shadow-2xl">
+            {/* Compact Sticky Mobile-First Header */}
+            <header className="no-print sticky top-0 z-30 border-b border-slate-200/90 bg-slate-50/95 px-4 py-2.5 backdrop-blur-md md:static md:mb-8 md:rounded-none md:bg-transparent md:px-0 md:pb-6 md:pt-0 md:backdrop-blur-none">
+              <div className="flex h-11 items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h1 className="font-display text-2xl font-black italic leading-none tracking-tighter text-slate-950 sm:text-3xl md:text-4xl">
+                    RUNZ<span className="text-green-500">.ENGINE</span>
+                  </h1>
+                  <p className="mt-1 hidden text-xs font-medium text-slate-500 md:block">
+                    خطة جري مخصصة لهدفك ومستواك.
+                  </p>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsHealthModalOpen(true)}
-                  className="inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-900 shadow-sm transition-colors hover:border-green-500/60"
-                >
-                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-500" />
-                  <span>Status: Online · تقرير الجاهزية والوقاية</span>
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  {/* Body test trigger */}
+                  <button
+                    type="button"
+                    onClick={() => setIsHealthModalOpen(true)}
+                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3 text-xs font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b sm:px-3.5"
+                  >
+                    <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
+                    <span>اختبار جسدك؟</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  aria-label="تسجيل الخروج"
-                  className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl bg-slate-950 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>خروج</span>
-                </button>
+                  {/* Progressive Account Menu (keeps logout clean & deliberate) */}
+                  <div ref={accountMenuRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+                      aria-expanded={isAccountMenuOpen}
+                      aria-haspopup="menu"
+                      aria-label="قائمة الحساب"
+                      className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-2.5 text-xs font-bold text-slate-900 shadow-sm transition-all hover:bg-slate-100 active:translate-y-[1px] active:border-b sm:px-3"
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-950 text-[11px] font-black text-green-400">
+                        {(session.username?.trim()?.[0] || 'ع').toUpperCase()}
+                      </span>
+                      <span className="hidden max-w-[110px] truncate sm:inline">
+                        {session.username}
+                      </span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 text-slate-500 transition-transform duration-150 ${
+                          isAccountMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <AnimatePresence>
+                      {isAccountMenuOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                          transition={{ duration: 0.14 }}
+                          role="menu"
+                          className="absolute left-0 top-[calc(100%+0.5rem)] z-40 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                        >
+                          <div className="border-b border-slate-100 px-3 py-2.5">
+                            <p className="truncate text-sm font-black text-slate-950">
+                              {session.username}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                              حساب العداء
+                            </p>
+                          </div>
+
+                          <div className="py-1">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setIsAccountMenuOpen(false);
+                                setIsHealthModalOpen(true);
+                              }}
+                              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100"
+                            >
+                              <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
+                              <span>اختبار جسدك؟</span>
+                            </button>
+                          </div>
+
+                          <div className="border-t border-slate-100 pt-1">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => void handleLogout()}
+                              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-red-600 transition-colors hover:bg-red-50 active:bg-red-100"
+                            >
+                              <LogOut className="h-4 w-4 shrink-0" />
+                              <span>تسجيل الخروج</span>
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
               </div>
             </header>
 
-            {/* Inline status banner (No window.alert) */}
-            {banner && (
-              <div
-                role={banner.type === 'error' ? 'alert' : 'status'}
-                className={`no-print mb-6 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-medium ${
-                  banner.type === 'error'
-                    ? 'border-red-300 bg-red-50 text-red-900'
-                    : banner.type === 'success'
-                    ? 'border-green-300 bg-green-50 text-green-900'
-                    : 'border-slate-300 bg-white text-slate-800'
-                }`}
-              >
-                <span>{banner.text}</span>
-                <button
-                  type="button"
-                  onClick={() => setBanner(null)}
-                  className="shrink-0 cursor-pointer opacity-70 hover:opacity-100"
-                  aria-label="إغلاق الرسالة"
+            <main className="px-4 py-4 md:px-0 md:py-0">
+              {/* Inline status banner (No window.alert) */}
+              {banner && (
+                <div
+                  role={banner.type === 'error' ? 'alert' : 'status'}
+                  className={`no-print mb-4 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold sm:mb-6 sm:text-sm ${
+                    banner.type === 'error'
+                      ? 'border-red-300 bg-red-50 text-red-900'
+                      : banner.type === 'success'
+                      ? 'border-green-300 bg-green-50 text-green-900'
+                      : 'border-slate-300 bg-white text-slate-800'
+                  }`}
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+                  <span>{banner.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => setBanner(null)}
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg opacity-70 hover:bg-black/5 hover:opacity-100"
+                    aria-label="إغلاق الرسالة"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
 
-            {/* Main content: 12-col Input Simulator OR ProgramView */}
-            {!program ? (
-              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-                {/* Right Column (5 cols — Dark Card) */}
-                <div className="relative flex flex-col justify-between overflow-hidden rounded-[2.5rem] bg-slate-950 p-8 text-white shadow-xl lg:col-span-5">
-                  <div
-                    className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-green-500/25 blur-[90px]"
-                    aria-hidden="true"
-                  />
+              {/* Main content: 12-col Input Simulator OR ProgramView */}
+              {!program ? (
+                <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-12">
+                  {/* Right Column (5 cols — Compact Dark Intro Card) */}
+                  <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-xl sm:p-7 lg:col-span-5 lg:rounded-[2rem]">
+                    <div
+                      className="pointer-events-none absolute -bottom-24 -left-24 h-56 w-56 rounded-full bg-green-500/20 blur-[80px]"
+                      aria-hidden="true"
+                    />
 
-                  <div className="relative z-10">
-                    <span className="inline-block rounded-full border border-green-500/30 bg-green-500/10 px-3.5 py-1 text-xs font-bold text-green-400">
-                      خوارزمية محاكاة الأحمال
-                    </span>
+                    <div className="relative z-10">
+                      <span className="inline-block rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1 text-xs font-bold text-green-400">
+                        برنامج جري مخصص
+                      </span>
 
-                    <h2 className="font-display mt-6 text-3xl font-black italic uppercase leading-tight tracking-tighter sm:text-4xl">
-                      <span className="block text-white">RUN YOUR DATA</span>
-                      <span className="block text-green-500">SCIENTIFICALLY</span>
-                    </h2>
+                      <h2 className="font-display mt-3 text-2xl font-black leading-snug tracking-tight text-white sm:mt-5 sm:text-3xl">
+                        خطتك الأسبوعية{' '}
+                        <span className="text-green-400">لتحقيق هدفك</span>
+                      </h2>
 
-                    <p className="mt-4 text-sm leading-7 text-slate-400">
-                      نحن نطبق آلياً قواعد التموج (3:1) بناءً على الفصل الرابع من مرجع د. علاوي لضمان أقصى كفاءة فسيولوجية.
-                    </p>
+                      <p className="mt-2.5 text-sm leading-6 text-slate-300">
+                        خطة جري متدرجة حسب مستواك وهدفك لتحسين اللياقة وحرق الدهون والاستعداد للسباق بأمان.
+                      </p>
+                    </div>
+
+                    <div className="relative z-10 mt-5 hidden border-t border-slate-800 pt-4 sm:block lg:mt-8">
+                      <p className="font-mono text-xs font-bold uppercase tracking-widest text-slate-400">
+                        RUNZ PERFORMANCE SYSTEM
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="relative z-10 mt-10 border-t border-slate-800 pt-5">
-                    <p className="text-lg tracking-widest" aria-hidden="true">
-                      ⚪🟢🟢
-                    </p>
-                    <p className="mt-1 font-mono text-xs font-bold uppercase tracking-widest text-slate-400">
-                      RUNZ PERFORMANCE SYSTEM
-                    </p>
+                  {/* Left Column (7 cols — Bento UserForm) */}
+                  <div className="lg:col-span-7">
+                    <UserForm
+                      value={profile}
+                      isGenerating={isGenerating}
+                      onChange={setProfile}
+                      onSubmit={() => void handleGenerateInitial()}
+                    />
                   </div>
                 </div>
+              ) : (
+                <ProgramView
+                  program={program}
+                  profile={profile}
+                  completions={completions}
+                  isGeneratingMonth={isGeneratingMonth}
+                  onToggleDay={handleToggleDay}
+                  onGenerateNextMonth={(m) => void handleGenerateNextMonth(m)}
+                  onResetProgram={handleResetProgram}
+                />
+              )}
 
-                {/* Left Column (7 cols — Bento UserForm) */}
-                <div className="lg:col-span-7">
-                  <UserForm
-                    value={profile}
-                    isGenerating={isGenerating}
-                    onChange={setProfile}
-                    onSubmit={() => void handleGenerateInitial()}
-                  />
-                </div>
-              </div>
-            ) : (
-              <ProgramView
-                program={program}
-                profile={profile}
-                planType={session.planType}
-                isDemo={session.isDemo}
-                completions={completions}
-                isGeneratingMonth={isGeneratingMonth}
-                onToggleDay={handleToggleDay}
-                onGenerateNextMonth={(m) => void handleGenerateNextMonth(m)}
-                onResetProgram={handleResetProgram}
-              />
-            )}
-
-            {/* Footer */}
-            <footer className="no-print mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:flex-row">
-              <p className="font-medium">
-                المرجع: &quot;علم التدريب الرياضي&quot; - د. محمد حسن علاوي
-              </p>
-              <p className="font-mono font-semibold text-slate-400">
-                Powered by Allawi.AI Logic Layer • 2026
-              </p>
-            </footer>
+              {/* Minimal Footer */}
+              <footer className="no-print mt-8 flex flex-col items-center justify-between gap-1.5 border-t border-slate-200 pb-6 pt-5 text-xs text-slate-500 sm:mt-10 sm:flex-row sm:pb-0">
+                <p className="font-medium">
+                  RUNZ — خطة جري متدرجة لتحقيق هدفك
+                </p>
+                <p className="font-mono font-semibold text-slate-400">
+                  RUNZ Performance System • 2026
+                </p>
+              </footer>
+            </main>
           </div>
 
           <HealthReportModal
             isOpen={isHealthModalOpen}
             profile={profile}
             onClose={() => setIsHealthModalOpen(false)}
-            onConfirmReady={() =>
-              setBanner({
-                type: 'success',
-                text: 'تم تأكيد جاهزيتك الطبية والبدنية. يمكنك الآن متابعة التطبيقات بالتدرج الموصى به.',
-              })
-            }
           />
         </div>
       )}

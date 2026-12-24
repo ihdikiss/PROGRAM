@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Crown,
   Loader2,
   Shield,
   Sparkles,
@@ -17,21 +17,16 @@ import {
   isSupabaseConfigured,
   supabase,
 } from '../lib/supabaseClient';
-import type { AuthSession, PlanType } from '../types/runz';
+import type { AuthSession } from '../types/runz';
 
 interface LandingPageProps {
   onLoginSuccess: (session: AuthSession) => void;
-  onEnterDemo: () => void;
 }
 
 type AuthViewMode = 'landing' | 'register' | 'login';
 
-export default function LandingPage({
-  onLoginSuccess,
-  onEnterDemo,
-}: LandingPageProps) {
+export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
   const [view, setView] = useState<AuthViewMode>('landing');
-  const [selectedPlan, setSelectedPlan] = useState<PlanType>('free');
 
   // Register form state
   const [regUsername, setRegUsername] = useState('');
@@ -46,20 +41,16 @@ export default function LandingPage({
   // Feedback state
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [showDemoFallback, setShowDemoFallback] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const openRegister = (plan: PlanType) => {
-    setSelectedPlan(plan);
+  const openRegister = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
-    setShowDemoFallback(false);
     setView('register');
   };
 
   const openLogin = () => {
     setErrorMessage(null);
-    setShowDemoFallback(false);
     setView('login');
   };
 
@@ -67,7 +58,6 @@ export default function LandingPage({
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
-    setShowDemoFallback(false);
 
     const username = regUsername.trim();
     const email = regEmail.trim();
@@ -92,9 +82,8 @@ export default function LandingPage({
 
     if (!isSupabaseConfigured || !supabase) {
       setErrorMessage(
-        'خدمة الحسابات (Supabase) غير مربوطة في بيئة التشغيل الحالية. يمكنك الدخول فوراً عبر نسخة الأدمن التجريبية المحلية.'
+        'خدمة الحسابات غير متاحة حالياً. يرجى التحقق من إعدادات الاتصال والمحاولة مجدداً.'
       );
-      setShowDemoFallback(true);
       return;
     }
 
@@ -103,10 +92,8 @@ export default function LandingPage({
       const check = await checkUsernameAvailable(username);
       if (check.networkError) {
         setErrorMessage(
-          check.error ||
-            'تعذّر الاتصال بخادم الحسابات (Supabase). تحقق من الشبكة أو ادخل عبر نسخة الأدمن التجريبية.'
+          check.error || 'تعذّر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مجدداً.'
         );
-        setShowDemoFallback(true);
         return;
       }
       if (!check.available) {
@@ -121,25 +108,21 @@ export default function LandingPage({
           data: {
             username,
             phone,
-            registration_type: selectedPlan,
+            registration_type: 'free',
           },
         },
       });
 
       if (error) {
         if (isNetworkConnectionError(error)) {
-          setErrorMessage(
-            'فشل الاتصال بالشبكة أثناء إنشاء الحساب. يمكنك متابعة التجربة فوراً في الوضع التجريبي المحلي.'
-          );
-          setShowDemoFallback(true);
+          setErrorMessage('فشل الاتصال بالشبكة أثناء إنشاء الحساب. يرجى المحاولة مجدداً.');
           return;
         }
         const lowerMsg = error.message.toLowerCase();
         if (lowerMsg.includes('rate limit')) {
           setErrorMessage(
-            'تم تجاوز حد رسائل البريد الإلكتروني المؤقت في Supabase. انتظر قليلاً أو عطّل خيار تأكيد البريد (Confirm email) في إعدادات Supabase مؤقتاً، أو جرّب الوضع التجريبي.'
+            'تم تجاوز حد إرسال رسائل البريد المؤقت. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.'
           );
-          setShowDemoFallback(true);
           return;
         }
         if (lowerMsg.includes('already')) {
@@ -157,10 +140,9 @@ export default function LandingPage({
     } catch (err) {
       setErrorMessage(
         isNetworkConnectionError(err)
-          ? 'حدث خطأ اتصال بالشبكة (Failed to fetch). يمكنك استخدام الدخول التجريبي المحلي كخيار احتياطي.'
+          ? 'حدث خطأ في الاتصال بالشبكة. يرجى المحاولة مرة أخرى.'
           : 'حدث خطأ غير متوقع أثناء التسجيل.'
       );
-      setShowDemoFallback(true);
     } finally {
       setLoading(false);
     }
@@ -170,7 +152,6 @@ export default function LandingPage({
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
-    setShowDemoFallback(false);
 
     const email = loginEmail.trim();
     if (!email || !loginPassword) {
@@ -180,9 +161,8 @@ export default function LandingPage({
 
     if (!isSupabaseConfigured || !supabase) {
       setErrorMessage(
-        'خدمة الحسابات (Supabase) غير مربوطة في بيئة التشغيل الحالية. استخدم زر الدخول التجريبي للمعاينة الكاملة.'
+        'خدمة تسجيل الدخول غير متاحة حالياً. يرجى التحقق من إعدادات الاتصال والمحاولة مجدداً.'
       );
-      setShowDemoFallback(true);
       return;
     }
 
@@ -195,11 +175,12 @@ export default function LandingPage({
 
       if (error) {
         if (isNetworkConnectionError(error)) {
-          setErrorMessage('تعذّر الاتصال بخادم تسجيل الدخول. جرّب الوضع التجريبي المحلي.');
-          setShowDemoFallback(true);
+          setErrorMessage('تعذّر الاتصال بالخادم. تحقق من اتصالك بالإنترنت وحاول مجدداً.');
           return;
         }
-        setErrorMessage('بيانات الدخول غير صحيحة. يرجى التأكد من البريد الإلكتروني وكلمة المرور.');
+        setErrorMessage(
+          'بيانات الدخول غير صحيحة. يرجى التأكد من البريد الإلكتروني وكلمة المرور.'
+        );
         return;
       }
 
@@ -213,23 +194,16 @@ export default function LandingPage({
         (user.user_metadata?.username as string | undefined) ||
         email.split('@')[0] ||
         'العداء';
-      let planType: PlanType =
-        user.user_metadata?.registration_type === 'premium' ? 'premium' : 'free';
       let phone = user.user_metadata?.phone as string | undefined;
 
       const { data: profileRow } = await supabase
         .from('profiles')
-        .select('username, plan_type, phone')
+        .select('username, phone')
         .eq('id', user.id)
         .maybeSingle();
 
       if (profileRow) {
         if (profileRow.username) username = profileRow.username;
-        if (profileRow.plan_type === 'premium' || profileRow.plan_type === 'admin_demo') {
-          planType = profileRow.plan_type;
-        } else if (profileRow.plan_type === 'free') {
-          planType = 'free';
-        }
         if (profileRow.phone) phone = profileRow.phone;
       }
 
@@ -238,16 +212,13 @@ export default function LandingPage({
         username,
         email: user.email ?? email,
         phone,
-        planType,
-        isDemo: false,
       });
     } catch (err) {
       setErrorMessage(
         isNetworkConnectionError(err)
-          ? 'فشل الاتصال بخادم المصادقة. يمكنك الدخول عبر نسخة الأدمن التجريبية.'
+          ? 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.'
           : 'حدث خطأ أثناء تسجيل الدخول.'
       );
-      setShowDemoFallback(true);
     } finally {
       setLoading(false);
     }
@@ -257,15 +228,15 @@ export default function LandingPage({
     <div className="relative min-h-screen overflow-hidden bg-slate-950 text-white">
       {/* Ambient emerald glow */}
       <div
-        className="pointer-events-none fixed -top-32 right-1/4 h-[420px] w-[420px] rounded-full bg-green-500/20 blur-[120px]"
+        className="pointer-events-none fixed -top-32 right-1/4 h-[380px] w-[380px] rounded-full bg-green-500/20 blur-[120px]"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none fixed -bottom-32 left-10 h-[360px] w-[360px] rounded-full bg-green-600/15 blur-[120px]"
+        className="pointer-events-none fixed -bottom-32 left-10 h-[340px] w-[340px] rounded-full bg-green-600/15 blur-[120px]"
         aria-hidden="true"
       />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-8">
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-8">
         {/* Top Logo */}
         <header className="flex items-center justify-between">
           <button
@@ -274,9 +245,9 @@ export default function LandingPage({
               setErrorMessage(null);
               setView('landing');
             }}
-            className="group flex cursor-pointer items-center gap-3 focus-visible:outline-none"
+            className="group flex min-h-[44px] cursor-pointer items-center gap-2.5 focus-visible:outline-none"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-xl font-black italic text-slate-950 transition-colors duration-200 group-hover:bg-green-500">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-lg font-black italic text-slate-950 transition-colors duration-200 group-hover:bg-green-500 sm:h-11 sm:w-11 sm:text-xl">
               R
             </span>
             <span className="font-display text-2xl font-black italic uppercase tracking-tighter text-white">
@@ -291,16 +262,16 @@ export default function LandingPage({
                 setErrorMessage(null);
                 setView('landing');
               }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-800 bg-slate-900/60 px-4 py-2 text-sm text-slate-300 transition-colors hover:border-green-500/50 hover:text-white"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-4 text-xs font-bold text-slate-200 transition-all hover:border-green-500/50 hover:text-white active:scale-[0.98] sm:text-sm"
             >
               <ArrowRight className="h-4 w-4" />
-              العودة للرئيسية
+              <span>العودة للرئيسية</span>
             </button>
           )}
         </header>
 
         {/* Main animated views */}
-        <main className="flex flex-1 flex-col items-center justify-center py-10">
+        <main className="flex flex-1 flex-col items-center justify-center py-8 sm:py-10">
           <AnimatePresence mode="wait">
             {view === 'landing' && (
               <motion.section
@@ -309,74 +280,50 @@ export default function LandingPage({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
                 transition={{ duration: 0.28 }}
-                className="flex w-full max-w-4xl flex-col items-center text-center"
+                className="flex w-full max-w-3xl flex-col items-center text-center"
               >
-                <div className="inline-flex items-center gap-2 rounded-full border border-green-500/30 bg-green-500/10 px-4 py-1.5 text-xs font-semibold text-green-400">
+                <div className="inline-flex items-center gap-2 rounded-lg border border-green-500/30 bg-green-500/10 px-3.5 py-1.5 text-xs font-bold text-green-400">
                   <Sparkles className="h-3.5 w-3.5" />
-                  الجيل الجديد من التدريب الرياضي
+                  <span>خطتك الشخصية للجري</span>
                 </div>
 
-                <h1 className="font-display mt-6 text-4xl font-black leading-tight tracking-tight sm:text-6xl">
-                  <span className="block text-white">التدريب الرياضي المبني على</span>
-                  <span className="mt-1 block bg-gradient-to-l from-green-600 via-green-400 to-white bg-clip-text text-transparent">
-                    أسس علمية صلبة
+                <h1 className="font-display mt-5 text-3xl font-black leading-tight tracking-tight sm:mt-6 sm:text-5xl md:text-6xl">
+                  <span className="block text-white">برنامج جري مخصص</span>
+                  <span className="mt-1 block bg-gradient-to-l from-green-500 via-green-400 to-white bg-clip-text text-transparent">
+                    يناسب جسدك وهدفك
                   </span>
                 </h1>
 
-                <p className="mt-5 max-w-2xl text-base leading-8 text-slate-400 sm:text-lg">
-                  انضم إلى نخبة العدائين مع برامج تدريبية مخصصة 100% لتناسب أهدافك، مستواك، وطبيعة جسمك. تقنيات احترافية الآن بين يديك.
+                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-400 sm:mt-5 sm:text-base sm:leading-8">
+                  خطوات واضحة، تمارين تقوية، وتدرج أسبوعي آمن يرفع لياقتك ويحمي مفاصلك في كل حصة.
                 </p>
 
-                {/* Two Plan CTAs */}
-                <div className="mt-9 grid w-full max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
-                  <button
+                {/* Single joyful, tactile primary CTA */}
+                <div className="mt-8 w-full max-w-md sm:mt-10">
+                  <motion.button
                     type="button"
-                    onClick={() => openRegister('free')}
-                    className="flex cursor-pointer flex-col items-start rounded-3xl border border-slate-800 bg-slate-900 p-6 text-right transition-all hover:border-slate-600 hover:bg-slate-900/90"
+                    onClick={openRegister}
+                    whileHover={{ scale: 1.03, y: -2 }}
+                    whileTap={{ scale: 0.96, y: 2 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                    className="group relative flex h-16 w-full cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-2xl border-b-[5px] border-green-700 bg-gradient-to-l from-emerald-500 via-green-500 to-green-400 px-6 text-base font-black text-slate-950 shadow-[0_14px_40px_-8px_rgba(34,197,94,0.65)] transition-shadow duration-200 hover:shadow-[0_18px_48px_-6px_rgba(34,197,94,0.85)] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:text-lg"
                   >
-                    <span className="text-xs font-bold tracking-wider text-slate-400">
-                      FREE ACCESS
+                    {/* Light shimmer sweep on hover */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                    />
+                    <span className="relative z-10">
+                      أنشئ برنامجك الرياضي للجري
                     </span>
-                    <span className="font-display mt-1 text-2xl font-black text-white">
-                      النسخة المجانية
-                    </span>
-                    <span className="mt-2 text-xs leading-6 text-slate-400">
-                      فتح الشهر الأول كاملاً (4 أسابيع متسلسلة) + المولد الأساسي وتقرير الجاهزية.
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openRegister('premium')}
-                    className="flex cursor-pointer flex-col items-start rounded-3xl bg-green-500 p-6 text-right text-black shadow-[0_0_40px_-8px_rgba(34,197,94,0.55)] transition-all hover:bg-green-400"
-                  >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black tracking-wider text-black/80">
-                      <Crown className="h-3.5 w-3.5" />
-                      PREMIUM ACCESS
-                    </span>
-                    <span className="font-display mt-1 text-2xl font-black text-black">
-                      النسخة المميزة
-                    </span>
-                    <span className="mt-2 text-xs font-medium leading-6 text-black/80">
-                      فتح الأشهر المتتالية غير المحدودة + التحليل الفسيولوجي المتقدم + حفظ السجل الكامل.
-                    </span>
-                  </button>
+                    <ArrowLeft className="relative z-10 h-5 w-5 shrink-0 transition-transform duration-200 group-hover:-translate-x-1" />
+                  </motion.button>
                 </div>
-
-                {/* Direct Admin Demo Mode Button */}
-                <button
-                  type="button"
-                  onClick={onEnterDemo}
-                  className="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-green-500/40 bg-slate-900/70 px-6 py-3.5 text-sm font-bold text-green-400 backdrop-blur-xl transition-colors hover:bg-green-500/15 hover:text-green-300"
-                >
-                  <Zap className="h-4 w-4" />
-                  دخول نسخة الأدمن التجريبية (معاينة واجهة البرنامج)
-                </button>
 
                 <button
                   type="button"
                   onClick={openLogin}
-                  className="mt-5 cursor-pointer text-sm text-slate-400 underline decoration-slate-700 underline-offset-8 transition-colors hover:text-white hover:decoration-green-500"
+                  className="mt-6 inline-flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-medium text-slate-400 underline decoration-slate-700 underline-offset-8 transition-colors hover:text-white hover:decoration-green-500"
                 >
                   لديك حساب بالفعل؟ تسجيل الدخول
                 </button>
@@ -390,25 +337,14 @@ export default function LandingPage({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
                 transition={{ duration: 0.24 }}
-                className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/50 p-7 backdrop-blur-xl sm:p-8"
+                className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/60 p-5 backdrop-blur-xl sm:p-8"
               >
-                <div className="mb-6">
-                  <span
-                    className={`inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-wider ${
-                      selectedPlan === 'premium'
-                        ? 'bg-green-500/20 text-green-400'
-                        : 'bg-slate-800 text-slate-300'
-                    }`}
-                  >
-                    {selectedPlan === 'premium' ? 'PREMIUM ACCESS' : 'FREE ACCESS'}
-                  </span>
-                  <h2 className="font-display mt-3 text-2xl font-black text-white">
+                <div className="mb-5">
+                  <h2 className="font-display text-2xl font-black text-white">
                     إنشاء حساب جديد في RUNZ
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    {selectedPlan === 'premium'
-                      ? 'صلاحية كاملة للأشهر المتتالية وحفظ السجل والتحليل المتقدم.'
-                      : 'ابدأ مجاناً بالشهر الأول مع نظام التدرج الأسبوعي.'}
+                    أنشئ حسابك لبناء برنامجك وحفظ تقدمك الأسبوعي والشهري.
                   </p>
                 </div>
 
@@ -417,17 +353,7 @@ export default function LandingPage({
                     role="alert"
                     className="mb-4 rounded-2xl border border-red-500/40 bg-red-500/10 p-3.5 text-xs leading-6 text-red-300"
                   >
-                    <p>{errorMessage}</p>
-                    {showDemoFallback && (
-                      <button
-                        type="button"
-                        onClick={onEnterDemo}
-                        className="mt-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-green-500 px-3 py-1.5 text-xs font-bold text-black transition-colors hover:bg-green-400"
-                      >
-                        <Zap className="h-3.5 w-3.5" />
-                        الدخول السريع للوضع التجريبي المحلي
-                      </button>
-                    )}
+                    {errorMessage}
                   </div>
                 )}
 
@@ -443,7 +369,7 @@ export default function LandingPage({
                       value={regUsername}
                       onChange={(e) => setRegUsername(e.target.value)}
                       placeholder="مثال: ahmed_runner"
-                      className="h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
                     />
                   </div>
 
@@ -457,7 +383,7 @@ export default function LandingPage({
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="name@example.com"
-                      className="h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
                     />
                   </div>
 
@@ -471,7 +397,7 @@ export default function LandingPage({
                       value={regPhone}
                       onChange={(e) => setRegPhone(e.target.value)}
                       placeholder="+966 5X XXX XXXX"
-                      className="h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
                     />
                   </div>
 
@@ -486,14 +412,14 @@ export default function LandingPage({
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
                       placeholder="6 أحرف على الأقل"
-                      className="h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-green-500 text-sm font-black text-black transition-colors hover:bg-green-400 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex h-13 min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-b-4 border-green-700 bg-green-500 text-sm font-black text-slate-950 shadow-lg shadow-green-500/25 transition-all hover:bg-green-400 active:translate-y-[2px] active:border-b-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? (
                       <>
@@ -509,7 +435,7 @@ export default function LandingPage({
                 <button
                   type="button"
                   onClick={openLogin}
-                  className="mt-5 w-full cursor-pointer text-center text-xs text-slate-400 hover:text-white"
+                  className="mt-4 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-xs text-slate-400 hover:text-white"
                 >
                   لديك حساب بالفعل؟ تسجيل الدخول
                 </button>
@@ -523,7 +449,7 @@ export default function LandingPage({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
                 transition={{ duration: 0.24 }}
-                className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/50 p-7 backdrop-blur-xl sm:p-8"
+                className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/60 p-5 backdrop-blur-xl sm:p-8"
               >
                 <h2 className="font-display text-2xl font-black text-white">
                   تسجيل الدخول إلى RUNZ
@@ -544,17 +470,7 @@ export default function LandingPage({
                     role="alert"
                     className="mt-4 rounded-2xl border border-red-500/40 bg-red-500/10 p-3.5 text-xs leading-6 text-red-300"
                   >
-                    <p>{errorMessage}</p>
-                    {showDemoFallback && (
-                      <button
-                        type="button"
-                        onClick={onEnterDemo}
-                        className="mt-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-green-500 px-3 py-1.5 text-xs font-bold text-black transition-colors hover:bg-green-400"
-                      >
-                        <Zap className="h-3.5 w-3.5" />
-                        دخول نسخة الأدمن التجريبية
-                      </button>
-                    )}
+                    {errorMessage}
                   </div>
                 )}
 
@@ -569,7 +485,7 @@ export default function LandingPage({
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="name@example.com"
-                      className="h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
                     />
                   </div>
 
@@ -583,14 +499,14 @@ export default function LandingPage({
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="h-11 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-green-500 text-sm font-black text-black transition-colors hover:bg-green-400 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex h-13 min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-b-4 border-green-700 bg-green-500 text-sm font-black text-slate-950 shadow-lg shadow-green-500/25 transition-all hover:bg-green-400 active:translate-y-[2px] active:border-b-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? (
                       <>
@@ -603,30 +519,21 @@ export default function LandingPage({
                   </button>
                 </form>
 
-                <div className="mt-5 flex flex-col gap-2 text-center">
-                  <button
-                    type="button"
-                    onClick={() => openRegister('free')}
-                    className="cursor-pointer text-xs text-slate-400 hover:text-white"
-                  >
-                    ليس لديك حساب؟ إنشاء حساب جديد
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onEnterDemo}
-                    className="cursor-pointer text-xs font-semibold text-green-400 hover:text-green-300"
-                  >
-                    أو جرّب نسخة الأدمن التجريبية مباشرة
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={openRegister}
+                  className="mt-4 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-xs text-slate-400 hover:text-white"
+                >
+                  ليس لديك حساب؟ أنشئ حسابك الآن
+                </button>
               </motion.section>
             )}
           </AnimatePresence>
         </main>
 
         {/* Bottom 4 Features Strip */}
-        <footer className="mt-auto border-t border-slate-900 pt-6">
-          <div className="grid grid-cols-2 gap-4 text-xs text-slate-400 sm:grid-cols-4">
+        <footer className="mt-auto border-t border-slate-900 pt-5">
+          <div className="grid grid-cols-2 gap-3 text-xs text-slate-400 sm:grid-cols-4 sm:gap-4">
             <div className="flex items-center justify-center gap-2">
               <Shield className="h-4 w-4 text-green-500" />
               <span>حماية البيانات</span>
@@ -637,11 +544,11 @@ export default function LandingPage({
             </div>
             <div className="flex items-center justify-center gap-2">
               <TrendingUp className="h-4 w-4 text-green-500" />
-              <span>نتائج مثبتة</span>
+              <span>تدرج واضح</span>
             </div>
             <div className="flex items-center justify-center gap-2">
               <Activity className="h-4 w-4 text-green-500" />
-              <span>رصد حي للجهد</span>
+              <span>متابعة الإنجاز</span>
             </div>
           </div>
         </footer>

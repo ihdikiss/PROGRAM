@@ -66,10 +66,10 @@ export default function StrengthExercisesList({
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => toggleExercise(ex.id)}
-                  className={`no-print inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                  className={`no-print inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold shadow-sm transition-all duration-150 active:translate-y-[1px] sm:min-h-[36px] sm:py-1.5 sm:text-[11px] ${
                     isOpen
-                      ? 'bg-slate-900 text-white hover:bg-slate-800'
-                      : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-950'
+                      ? 'border-b-2 border-slate-950 bg-slate-900 text-white hover:bg-slate-800 active:border-b'
+                      : 'border border-slate-200 border-b-2 border-b-slate-300 bg-white text-slate-800 hover:border-green-500/60 hover:bg-green-50/40 active:border-b'
                   }`}
                 >
                   <ImageIcon className="h-3.5 w-3.5 shrink-0" />

@@ -59,7 +59,7 @@ export async function checkUsernameAvailable(username: string): Promise<{
   if (!supabase) {
     return {
       available: false,
-      error: 'إعدادات قاعدة البيانات غير مكتملة حالياً. يمكنك استخدام دخول نسخة الأدمن التجريبية للمعاينة الفورية.',
+      error: 'إعدادات قاعدة البيانات غير مكتملة حالياً. يرجى المحاولة لاحقاً.',
       networkError: true,
     };
   }

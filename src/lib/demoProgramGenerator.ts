@@ -391,8 +391,8 @@ export function generateDemoInitialProgram(
   const levelLabel = LEVEL_LABELS[profile.skillLevel];
 
   return {
-    title: `برنامج RUNZ العلمي — ${goalLabel}`,
-    overview: `صُمّم هذا البرنامج محلياً وفق قواعد الفصل الرابع (حمل التدريب) للدكتور محمد حسن علاوي لمستوى ${levelLabel}. أقصى نبض نظري ${mhr} نبضة/دقيقة، نطاق الأساس الهوائي ${zones.zone2Low}–${zones.zone2High} نبضة/دقيقة، ونظام التموج الشهري يتبع الإيقاع المتدرج مع أسبوع استشفاء في الأسبوع الرابع لتثبيت التكيف الزائد.`,
+    title: `برنامج RUNZ التدريبي — ${goalLabel}`,
+    overview: `خطة جري مخصصة لمستوى ${levelLabel} لبناء اللياقة وتحقيق هدفك بالتدرج الآمن. أقصى نبض نظري ${mhr} نبضة/دقيقة، ونطاق الجري الهوائي الأساسي ${zones.zone2Low}–${zones.zone2High} نبضة/دقيقة، مع أسبوع استشفاء في نهاية كل شهر لتثبيت التطور.`,
     months: [firstMonth],
     safetyWarnings: [
       `تقييم الجاهزية: ${risk.level} (مؤشر الكتلة ${bmi.bmi} · العمر ${profile.age} سنة). ${risk.recommendation}`,

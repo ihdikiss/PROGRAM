@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  Crown,
   ExternalLink,
   Globe,
   Loader2,
@@ -14,7 +13,6 @@ import { makeCompletionKey } from '../types/runz';
 import type {
   CoachingProgram,
   GroundedTip,
-  PlanType,
   SessionCompletionMap,
   UserProfileInput,
 } from '../types/runz';
@@ -23,8 +21,6 @@ import WeekDisplay from './WeekDisplay';
 interface ProgramViewProps {
   program: CoachingProgram;
   profile: UserProfileInput;
-  planType: PlanType;
-  isDemo: boolean;
   completions: SessionCompletionMap;
   isGeneratingMonth: boolean;
   onToggleDay: (monthNumber: number, weekNumber: number, dayName: string) => void;
@@ -35,8 +31,6 @@ interface ProgramViewProps {
 export default function ProgramView({
   program,
   profile,
-  planType,
-  isDemo,
   completions,
   isGeneratingMonth,
   onToggleDay,
@@ -118,9 +112,8 @@ export default function ProgramView({
       ? Math.round((monthCompletedSessions / monthTotalSessions) * 100)
       : 0;
 
-  const isFreePlan = planType === 'free' && !isDemo;
   const nextMonthNumber = program.months.length + 1;
-  const canUnlockNextMonth = !isFreePlan && monthPct >= 75;
+  const canUnlockNextMonth = monthPct >= 75;
   const nextWeekIndex = effectiveWeekIndex + 1;
   const hasNextWeek = nextWeekIndex < activeMonth.weeks.length;
   const isNextWeekUnlocked = hasNextWeek && unlockedWeeks[nextWeekIndex];
@@ -154,48 +147,35 @@ export default function ProgramView({
   return (
     <div className="space-y-6">
       {/* Program top bar */}
-      <div className="bento-card flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between">
+      <div className="bento-card flex flex-col gap-4 p-4 sm:p-6 md:flex-row md:items-center md:justify-between">
         <div className="max-w-3xl">
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-green-600">
             <span>البرنامج النشط</span>
-            {planType === 'premium' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-green-800">
-                <Crown className="h-3 w-3" /> مميز
-              </span>
-            )}
-            {isDemo && (
-              <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-green-400">
-                وضع الأدمن التجريبي
-              </span>
-            )}
-            {isFreePlan && (
-              <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-slate-700">
-                الباقة المجانية (الشهر الأول)
-              </span>
-            )}
           </div>
-          <h2 className="font-display mt-1 text-2xl font-black text-slate-950 md:text-3xl">
+          <h2 className="font-display mt-1 text-xl font-black text-slate-950 sm:text-2xl md:text-3xl">
             {program.title}
           </h2>
-          <p className="mt-2 text-sm leading-7 text-slate-600">{program.overview}</p>
+          <p className="mt-2 text-xs leading-6 text-slate-600 sm:text-sm sm:leading-7">
+            {program.overview}
+          </p>
         </div>
 
-        <div className="no-print flex shrink-0 flex-wrap items-center gap-2">
+        <div className="no-print grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100"
+            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3.5 text-xs font-bold text-slate-800 shadow-sm transition-all hover:bg-slate-50 active:translate-y-[1px] active:border-b"
           >
-            <Printer className="h-4 w-4" />
-            طباعة البرنامج
+            <Printer className="h-4 w-4 shrink-0" />
+            <span>طباعة</span>
           </button>
           <button
             type="button"
             onClick={onResetProgram}
-            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800"
+            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-b-2 border-slate-950 bg-slate-900 px-3.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-slate-800 active:translate-y-[1px] active:border-b"
           >
-            <RefreshCw className="h-4 w-4" />
-            توليد برنامج بديل
+            <RefreshCw className="h-4 w-4 shrink-0" />
+            <span>برنامج بديل</span>
           </button>
         </div>
       </div>
@@ -205,8 +185,8 @@ export default function ProgramView({
         {/* Main area (8 cols) */}
         <div className="space-y-6 lg:col-span-8">
           {/* Month tabs & unlock next month button */}
-          <div className="no-print flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="no-print flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {program.months.map((m) => {
                 const isSelected = m.month === activeMonth.month;
                 return (
@@ -217,10 +197,10 @@ export default function ProgramView({
                       setActiveMonthNumber(m.month);
                       setActiveWeekNumber(1);
                     }}
-                    className={`cursor-pointer rounded-2xl px-4 py-2.5 text-xs font-bold transition-all ${
+                    className={`min-h-[44px] shrink-0 cursor-pointer whitespace-nowrap rounded-2xl px-4 text-xs font-bold transition-all active:translate-y-[1px] ${
                       isSelected
-                        ? 'bg-slate-950 text-white shadow-sm'
-                        : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-950'
+                        ? 'border-b-2 border-slate-950 bg-slate-900 text-white shadow-md'
+                        : 'border border-slate-200 border-b-2 border-b-slate-300 bg-white text-slate-700 hover:border-green-500/60 hover:text-slate-950'
                     }`}
                   >
                     الشهر {m.month}: {m.title}
@@ -233,9 +213,9 @@ export default function ProgramView({
               type="button"
               disabled={!canUnlockNextMonth || isGeneratingMonth}
               onClick={() => onGenerateNextMonth(nextMonthNumber)}
-              className={`inline-flex h-11 items-center gap-2 rounded-2xl px-4 text-xs font-bold transition-all ${
+              className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-xs font-black transition-all sm:h-11 sm:w-auto ${
                 canUnlockNextMonth
-                  ? 'cursor-pointer bg-green-500 text-black shadow-sm hover:bg-green-400'
+                  ? 'cursor-pointer border-b-4 border-green-700 bg-green-500 text-slate-950 shadow-md shadow-green-500/25 hover:bg-green-400 active:translate-y-[2px] active:border-b-2'
                   : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400'
               }`}
             >
@@ -243,11 +223,6 @@ export default function ProgramView({
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   جارٍ توليد الشهر {nextMonthNumber}...
-                </>
-              ) : isFreePlan ? (
-                <>
-                  <Crown className="h-4 w-4" />
-                  فتح هدف الشهر التالي (باقة مميزة)
                 </>
               ) : canUnlockNextMonth ? (
                 <>
@@ -263,8 +238,8 @@ export default function ProgramView({
           </div>
 
           {/* Sequential 4-week Stepper */}
-          <div className="no-print bento-card p-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="no-print bento-card p-3.5 sm:p-5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
               {activeMonth.weeks.map((wk, idx) => {
                 const unlocked = unlockedWeeks[idx];
                 const isSelected = activeWeek.week === wk.week;
@@ -276,19 +251,19 @@ export default function ProgramView({
                     type="button"
                     disabled={!unlocked}
                     onClick={() => unlocked && setActiveWeekNumber(wk.week)}
-                    className={`flex flex-col items-start rounded-2xl border p-3.5 text-right transition-all ${
+                    className={`flex min-h-[60px] flex-col items-start justify-center rounded-2xl border p-3 text-right transition-all ${
                       !unlocked
                         ? 'cursor-not-allowed border-slate-200 bg-slate-100/80 text-slate-400'
                         : isSelected
-                        ? 'cursor-pointer border-green-500 bg-slate-950 text-white shadow-md'
-                        : 'cursor-pointer border-slate-200 bg-white text-slate-800 hover:border-green-500/60'
+                        ? 'cursor-pointer border-slate-950 border-b-4 border-b-green-500 bg-slate-950 text-white shadow-md active:translate-y-[1px]'
+                        : 'cursor-pointer border-slate-200 border-b-2 border-b-slate-300 bg-white text-slate-800 shadow-sm hover:border-green-500/70 active:translate-y-[1px] active:border-b'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
                       <span className="text-xs font-black">الأسبوع {wk.week}</span>
                       {!unlocked && <Lock className="h-3.5 w-3.5 text-slate-400" />}
                     </div>
-                    <span className="mt-1 text-[11px] opacity-80">
+                    <span className="mt-1 text-[11px] opacity-85 tabular-nums">
                       {unlocked ? `${stats.pct}% مكتمل` : 'مقفل حالياً'}
                     </span>
                   </button>
@@ -297,7 +272,7 @@ export default function ProgramView({
             </div>
 
             {hasNextWeek && (
-              <div className="mt-4 flex flex-col gap-2 rounded-2xl bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-3 flex flex-col gap-2.5 rounded-2xl bg-slate-50 px-3.5 py-3 sm:mt-4 sm:flex-row sm:items-center sm:justify-between sm:px-4">
                 <p className="text-xs font-medium text-slate-600">
                   {isNextWeekUnlocked
                     ? `تم فتح الأسبوع ${activeMonth.weeks[nextWeekIndex].week} تلقائياً بعد إنجازك ≥ 70% من الأسبوع ${activeWeek.week}.`
@@ -312,7 +287,7 @@ export default function ProgramView({
                     onClick={() =>
                       setActiveWeekNumber(activeMonth.weeks[nextWeekIndex].week)
                     }
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-green-500 px-3.5 py-2 text-xs font-black text-black transition-colors hover:bg-green-400"
+                    className="inline-flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-b-4 border-green-700 bg-green-500 px-4 text-xs font-black text-slate-950 shadow-sm transition-all hover:bg-green-400 active:translate-y-[2px] active:border-b-2 sm:w-auto"
                   >
                     الانتقال للأسبوع {activeMonth.weeks[nextWeekIndex].week}
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -334,7 +309,7 @@ export default function ProgramView({
         </div>
 
         {/* Dark Sidebar (4 cols) */}
-        <aside className="space-y-5 rounded-[2.5rem] bg-slate-900 p-6 text-white shadow-xl lg:col-span-4 lg:sticky lg:top-6">
+        <aside className="space-y-5 rounded-3xl bg-slate-900 p-4 text-white shadow-xl sm:p-6 lg:sticky lg:top-6 lg:col-span-4 lg:rounded-[2rem]">
           <div className="flex items-center gap-3">
             <span className="accent-bar" aria-hidden="true" />
             <h3 className="font-display text-xl font-black text-white">
@@ -376,9 +351,7 @@ export default function ProgramView({
               />
             </div>
             <p className="mt-2 text-[11px] text-slate-400">
-              {isFreePlan
-                ? 'في الباقة المجانية يتاح الشهر الأول؛ الترقية للمميزة تفتح الأشهر المتتالية.'
-                : 'بلوغ 75% يفتح زر توليد هدف الشهر التالي تلقائياً.'}
+              بلوغ 75% يفتح زر توليد هدف الشهر التالي تلقائياً.
             </p>
           </div>
 
@@ -428,7 +401,7 @@ export default function ProgramView({
               type="button"
               disabled={researchLoading}
               onClick={() => void handleLoadGroundedTips()}
-              className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs font-bold text-green-400 transition-colors hover:border-green-500/60 hover:bg-slate-800 disabled:opacity-60"
+              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-600 border-b-2 border-b-slate-950 bg-slate-800/80 text-xs font-bold text-green-400 shadow-sm transition-all hover:border-green-500/60 hover:bg-slate-800 active:translate-y-[1px] disabled:opacity-60 sm:h-11"
             >
               {researchLoading ? (
                 <>
