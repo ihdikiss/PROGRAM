@@ -1,9 +1,18 @@
-import { AlertTriangle, ArrowRight, HeartPulse, Scale, ShieldCheck, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  HeartPulse,
+  Scale,
+  ShieldCheck,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
 import {
   calculateBmi,
   calculateHrZones,
   calculateMhr,
 } from '../lib/allawiEngine';
+import { MOFIT_STORE_URL } from '../lib/storeConfig';
 import type { UserProfileInput } from '../types/runz';
 
 interface HealthReportModalProps {
@@ -212,6 +221,20 @@ export default function HealthReportModal({
               </li>
             ))}
           </ul>
+
+          {jointRisk.level !== 'safe' && (
+            <div className="mt-3.5 border-t border-white/10 pt-3">
+              <a
+                href={MOFIT_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-bold text-green-300 transition-colors hover:bg-green-500 hover:text-slate-950"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                <span>حماية الركبة تبدأ بحذاء مناسب — تصفح الأحذية</span>
+              </a>
+            </div>
+          )}
         </div>
 
         {/* 2 Compact Metric Cards: BMI + Target HR */}

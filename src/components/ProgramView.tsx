@@ -1,14 +1,20 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
+  Check,
+  Copy,
   ExternalLink,
   Globe,
   Loader2,
   Lock,
+  PartyPopper,
   Printer,
   RefreshCw,
   ShieldCheck,
+  ShoppingBag,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MOFIT_DISCOUNT_CODE, MOFIT_STORE_URL } from '../lib/storeConfig';
 import { makeCompletionKey } from '../types/runz';
 import type {
   CoachingProgram,
@@ -16,6 +22,7 @@ import type {
   SessionCompletionMap,
   UserProfileInput,
 } from '../types/runz';
+import FirstWeekCelebrationModal from './FirstWeekCelebrationModal';
 import WeekDisplay from './WeekDisplay';
 
 interface ProgramViewProps {
@@ -44,6 +51,24 @@ export default function ProgramView({
   const [researchLoading, setResearchLoading] = useState(false);
   const [researchError, setResearchError] = useState<string | null>(null);
   const [groundedTip, setGroundedTip] = useState<GroundedTip | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
+  const prevFirstWeekDoneRef = useRef<boolean | null>(null);
+
+  const handleCopyCoupon = async () => {
+    try {
+      await navigator.clipboard.writeText(MOFIT_DISCOUNT_CODE);
+    } catch {
+      const temp = document.createElement('textarea');
+      temp.value = MOFIT_DISCOUNT_CODE;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+    }
+    setCopiedCode(true);
+    window.setTimeout(() => setCopiedCode(false), 2500);
+  };
 
   useEffect(() => {
     const exists = program.months.some((m) => m.month === activeMonthNumber);
@@ -114,6 +139,25 @@ export default function ProgramView({
 
   const nextMonthNumber = program.months.length + 1;
   const canUnlockNextMonth = monthPct >= 75;
+
+  // Detect rising-edge completion of Month 1, Week 1 to fire fireworks card + sound
+  const firstMonthObj = program.months.find((m) => m.month === 1);
+  const firstWeekObj = firstMonthObj?.weeks.find((w) => w.week === 1);
+  const firstWeekVisible = firstWeekObj
+    ? getVisibleSessions(firstWeekObj.sessions)
+    : [];
+  const firstWeekIsDone =
+    firstWeekVisible.length > 0 &&
+    firstWeekVisible.every(
+      (s) => Boolean(completions[makeCompletionKey(1, 1, s.day)]) === true
+    );
+
+  useEffect(() => {
+    if (prevFirstWeekDoneRef.current === false && firstWeekIsDone) {
+      setShowCelebration(true);
+    }
+    prevFirstWeekDoneRef.current = firstWeekIsDone;
+  }, [firstWeekIsDone]);
   const nextWeekIndex = effectiveWeekIndex + 1;
   const hasNextWeek = nextWeekIndex < activeMonth.weeks.length;
   const isNextWeekUnlocked = hasNextWeek && unlockedWeeks[nextWeekIndex];
@@ -297,6 +341,111 @@ export default function ProgramView({
             )}
           </div>
 
+          {/* Celebratory Reward Card: First Week 100%, any Week 100%, or Month >= 75% */}
+          {(() => {
+            const isFirstWeekCompleted =
+              activeMonth.month === 1 &&
+              activeWeek.week === 1 &&
+              currentWeekStats.total > 0 &&
+              currentWeekStats.completed >= currentWeekStats.total;
+            const isAnyWeekCompleted =
+              currentWeekStats.total > 0 &&
+              currentWeekStats.completed >= currentWeekStats.total;
+            const isMonthMilestone = monthPct >= 75;
+
+            if (!isFirstWeekCompleted && !isAnyWeekCompleted && !isMonthMilestone) {
+              return null;
+            }
+
+            const title = isFirstWeekCompleted
+              ? 'مبروك! أنهيت أسبوعك الأول بنجاح'
+              : isMonthMilestone
+              ? `إنجاز رائع! وصلت إلى ${monthPct}% من الشهر ${activeMonth.month}`
+              : `أحسنت! أتممت الأسبوع ${activeWeek.week} بالكامل`;
+
+            const subtitle = isFirstWeekCompleted
+              ? 'انطلاقة حقيقية تستحق الاحتفال! خذ هذه الهدية البسيطة من متجر MOFIT لتدعم استمراريتك.'
+              : 'التزامك يصنع الفرق — استخدم كود الخصم عند حاجتك لمعدات أو مستلزمات الجري.';
+
+            return (
+              <AnimatePresence>
+                <motion.div
+                  key={isFirstWeekCompleted ? 'first-week' : `${activeMonth.month}-${activeWeek.week}-${isMonthMilestone}`}
+                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                  className="no-print relative overflow-hidden rounded-3xl border border-green-400/50 bg-gradient-to-l from-slate-950 via-slate-900 to-emerald-950 p-4 text-white shadow-xl sm:p-5"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -left-12 -top-12 h-36 w-36 rounded-full bg-green-500/25 blur-3xl"
+                  />
+
+                  <div className="relative z-10 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-green-500/20 px-2.5 py-1 text-[11px] font-black text-green-300">
+                          <PartyPopper className="h-3.5 w-3.5 shrink-0" />
+                          <span>{isFirstWeekCompleted ? 'تهنئة الأسبوع الأول' : 'مكافأة الالتزام'}</span>
+                        </div>
+                        {isFirstWeekCompleted && (
+                          <button
+                            type="button"
+                            onClick={() => setShowCelebration(true)}
+                            className="cursor-pointer rounded-lg border border-green-400/40 bg-slate-950/60 px-2.5 py-1 text-[11px] font-bold text-green-300 transition-colors hover:bg-green-500/20"
+                          >
+                            عرض بطاقة التهنئة 🎉
+                          </button>
+                        )}
+                      </div>
+                      <h4 className="font-display text-lg font-black text-white sm:text-xl">
+                        {title}
+                      </h4>
+                      <p className="text-xs leading-6 text-slate-300">
+                        {subtitle}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col gap-2 sm:min-w-[210px]">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCoupon()}
+                        className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-green-400/70 bg-slate-950/80 px-3.5 text-xs font-bold text-white transition-all hover:bg-slate-900 active:scale-[0.98]"
+                      >
+                        <span className="font-mono text-sm font-black tracking-wider text-green-400">
+                          {MOFIT_DISCOUNT_CODE}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-200">
+                          {copiedCode ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-green-400" />
+                              تم النسخ
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              نسخ الكود
+                            </>
+                          )}
+                        </span>
+                      </button>
+
+                      <a
+                        href={MOFIT_STORE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-b-4 border-green-700 bg-green-500 px-4 text-xs font-black text-slate-950 shadow-md shadow-green-500/20 transition-all hover:bg-green-400 active:translate-y-[2px] active:border-b-2"
+                      >
+                        <ShoppingBag className="h-4 w-4 shrink-0" />
+                        <span>تسوق مستلزمات الجري</span>
+                      </a>
+                    </div>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            );
+          })()}
+
           {/* ONLY the active selected week is rendered */}
           <WeekDisplay
             monthNumber={activeMonth.month}
@@ -444,6 +593,11 @@ export default function ProgramView({
           </div>
         </aside>
       </div>
+
+      <FirstWeekCelebrationModal
+        isOpen={showCelebration}
+        onClose={() => setShowCelebration(false)}
+      />
     </div>
   );
 }

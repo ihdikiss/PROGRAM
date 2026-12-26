@@ -26,10 +26,10 @@ export default function MofitLogo({
 
   const fontSizeClass = isLarge
     ? 'text-[2.75rem] sm:text-[3.15rem]'
-    : 'text-[1.9rem] sm:text-[2.25rem]';
+    : 'text-[1.6rem] sm:text-[2.25rem]';
   const ringSizeClass = isLarge
     ? 'h-[2.35rem] w-[2.35rem] sm:h-[2.65rem] sm:w-[2.65rem]'
-    : 'h-[1.65rem] w-[1.65rem] sm:h-[1.9rem] sm:w-[1.9rem]';
+    : 'h-[1.35rem] w-[1.35rem] sm:h-[1.9rem] sm:w-[1.9rem]';
 
   return (
     <span

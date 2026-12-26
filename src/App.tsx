@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, HeartPulse, LogIn, LogOut, X } from 'lucide-react';
+import { ChevronDown, HeartPulse, LogIn, LogOut, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import HealthReportModal from './components/HealthReportModal';
 import LandingPage from './components/LandingPage';
 import MofitLogo from './components/MofitLogo';
 import ProgramView from './components/ProgramView';
 import UserForm from './components/UserForm';
+import { MOFIT_STORE_URL } from './lib/storeConfig';
 import {
   fetchActiveProgram,
   fetchAthleteProfile,
@@ -437,7 +438,7 @@ export default function App() {
         <div className="min-h-screen bg-slate-50 md:bg-slate-100 md:px-6 md:py-8">
           <div className="mx-auto min-h-screen max-w-6xl bg-slate-50 md:min-h-0 md:rounded-[2.25rem] md:border-[6px] md:border-slate-200 md:p-8 md:shadow-2xl">
             {/* Compact Sticky Mobile-First Header */}
-            <header className="no-print sticky top-0 z-30 border-b border-slate-200/90 bg-slate-50/95 px-4 py-2.5 backdrop-blur-md md:static md:mb-8 md:rounded-none md:bg-transparent md:px-0 md:pb-6 md:pt-0 md:backdrop-blur-none">
+            <header className="no-print sticky top-0 z-30 border-b border-slate-200/90 bg-slate-50/95 px-3 py-2.5 backdrop-blur-md sm:px-4 md:static md:mb-8 md:rounded-none md:bg-transparent md:px-0 md:pb-6 md:pt-0 md:backdrop-blur-none">
               <div className="flex h-11 items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h1 className="flex items-center">
@@ -449,15 +450,28 @@ export default function App() {
                 </div>
 
                 {session ? (
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    {/* MOFIT Store Link beside Physiological Profile */}
+                    <a
+                      href={MOFIT_STORE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-b-2 border-green-700 bg-green-500 px-2.5 text-[11px] font-black text-slate-950 shadow-sm transition-all hover:bg-green-400 active:translate-y-[1px] active:border-b sm:px-3.5 sm:text-xs"
+                    >
+                      <ShoppingBag className="h-4 w-4 shrink-0" />
+                      <span className="sm:hidden">المتجر</span>
+                      <span className="hidden sm:inline">متجر المعدات</span>
+                    </a>
+
                     {/* Physiological Profile trigger */}
                     <button
                       type="button"
                       onClick={() => setIsHealthModalOpen(true)}
-                      className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3 text-xs font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b sm:px-3.5"
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-2.5 text-[11px] font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b sm:px-3.5 sm:text-xs"
                     >
                       <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
-                      <span>ملفك الفسيولوجي</span>
+                      <span className="sm:hidden">ملفك</span>
+                      <span className="hidden sm:inline">ملفك الفسيولوجي</span>
                     </button>
 
                     {/* Progressive Account Menu (keeps logout clean & deliberate) */}
@@ -515,6 +529,17 @@ export default function App() {
                                 <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
                                 <span>ملفك الفسيولوجي</span>
                               </button>
+                              <a
+                                href={MOFIT_STORE_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                role="menuitem"
+                                onClick={() => setIsAccountMenuOpen(false)}
+                                className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-slate-800 transition-colors hover:bg-green-50"
+                              >
+                                <ShoppingBag className="h-4 w-4 shrink-0 text-green-600" />
+                                <span>متجر المعدات الرياضية</span>
+                              </a>
                             </div>
 
                             <div className="border-t border-slate-100 pt-1">
@@ -534,17 +559,29 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthInitialView('login');
-                      setStep('auth');
-                    }}
-                    className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3.5 text-xs font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b"
-                  >
-                    <LogIn className="h-4 w-4 shrink-0 text-green-600" />
-                    <span>تسجيل الدخول</span>
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    <a
+                      href={MOFIT_STORE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-b-2 border-green-700 bg-green-500 px-2.5 text-[11px] font-black text-slate-950 shadow-sm transition-all hover:bg-green-400 active:translate-y-[1px] active:border-b sm:px-3.5 sm:text-xs"
+                    >
+                      <ShoppingBag className="h-4 w-4 shrink-0" />
+                      <span className="sm:hidden">المتجر</span>
+                      <span className="hidden sm:inline">متجر المعدات</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthInitialView('login');
+                        setStep('auth');
+                      }}
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3 text-xs font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b sm:px-3.5"
+                    >
+                      <LogIn className="h-4 w-4 shrink-0 text-green-600" />
+                      <span>تسجيل الدخول</span>
+                    </button>
+                  </div>
                 )}
               </div>
             </header>
@@ -653,10 +690,16 @@ export default function App() {
               )}
 
               {/* Minimal Footer */}
-              <footer className="no-print mt-8 flex flex-col items-center justify-between gap-1.5 border-t border-slate-200 pb-6 pt-5 text-xs text-slate-500 sm:mt-10 sm:flex-row sm:pb-0">
-                <p className="font-medium">
-                  MOFIT — خطة جري متدرجة لتحقيق هدفك
-                </p>
+              <footer className="no-print mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pb-6 pt-5 text-xs text-slate-500 sm:mt-10 sm:flex-row sm:pb-0">
+                <a
+                  href={MOFIT_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-bold text-slate-700 transition-colors hover:text-green-600"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 text-green-600" />
+                  <span>متجر MOFIT — معدات رياضية بأحسن الأثمنة في المغرب</span>
+                </a>
                 <p className="font-mono font-semibold text-slate-400">
                   MOFIT Performance System • 2026
                 </p>

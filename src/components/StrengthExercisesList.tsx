@@ -1,10 +1,11 @@
-import { ChevronDown, Image as ImageIcon } from 'lucide-react';
+import { ChevronDown, Image as ImageIcon, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import bodyweightSquatsImg from '../assets/images/ex_bodyweight_squats_1798078720435.jpg';
 import lateralSquatWalkImg from '../assets/images/ex_lateral_squat_walk_1798078722261.jpg';
 import lungesImg from '../assets/images/ex_lunges_1798078720100.jpg';
 import singleLegBridgeImg from '../assets/images/ex_single_leg_bridge_1798078720148.jpg';
 import stepUpsImg from '../assets/images/ex_step_ups_1798078722217.jpg';
+import { MOFIT_STORE_URL } from '../lib/storeConfig';
 import type { StrengthExercise, StrengthExerciseId } from '../types/runz';
 
 const EXERCISE_IMAGES: Record<StrengthExerciseId, string> = {
@@ -112,6 +113,18 @@ export default function StrengthExercisesList({
           );
         })}
       </ul>
+
+      <div className="border-t border-slate-200/80 pt-2.5">
+        <a
+          href={MOFIT_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg text-[11px] font-bold text-green-700 transition-colors hover:text-green-600 hover:underline"
+        >
+          <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+          <span>تريد التدرج بوزن خفيف أو أشرطة مقاومة؟ تصفح متجر MOFIT</span>
+        </a>
+      </div>
     </div>
   );
 }
