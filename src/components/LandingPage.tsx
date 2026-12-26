@@ -22,12 +22,20 @@ import MofitLogo from './MofitLogo';
 
 interface LandingPageProps {
   onLoginSuccess: (session: AuthSession) => void;
+  initialView?: 'landing' | 'register' | 'login';
+  onBack?: () => void;
+  backLabel?: string;
 }
 
 type AuthViewMode = 'landing' | 'register' | 'login';
 
-export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
-  const [view, setView] = useState<AuthViewMode>('landing');
+export default function LandingPage({
+  onLoginSuccess,
+  initialView = 'landing',
+  onBack,
+  backLabel = 'العودة للرئيسية',
+}: LandingPageProps) {
+  const [view, setView] = useState<AuthViewMode>(initialView);
 
   // Register form state
   const [regUsername, setRegUsername] = useState('');
@@ -244,7 +252,11 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
             type="button"
             onClick={() => {
               setErrorMessage(null);
-              setView('landing');
+              if (onBack) {
+                onBack();
+              } else {
+                setView('landing');
+              }
             }}
             className="group flex min-h-[44px] cursor-pointer items-center gap-2.5 focus-visible:outline-none"
           >
@@ -253,17 +265,21 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
             </span>
           </button>
 
-          {view !== 'landing' && (
+          {(view !== 'landing' || onBack) && (
             <button
               type="button"
               onClick={() => {
                 setErrorMessage(null);
-                setView('landing');
+                if (onBack) {
+                  onBack();
+                } else {
+                  setView('landing');
+                }
               }}
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-4 text-xs font-bold text-slate-200 transition-all hover:border-green-500/50 hover:text-white active:scale-[0.98] sm:text-sm"
             >
               <ArrowRight className="h-4 w-4" />
-              <span>العودة للرئيسية</span>
+              <span>{backLabel}</span>
             </button>
           )}
         </header>

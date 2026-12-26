@@ -1,4 +1,4 @@
-import { AlertTriangle, HeartPulse, Scale, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, HeartPulse, Scale, ShieldCheck, X } from 'lucide-react';
 import {
   calculateBmi,
   calculateHrZones,
@@ -10,6 +10,10 @@ interface HealthReportModalProps {
   isOpen: boolean;
   profile: UserProfileInput;
   onClose: () => void;
+  mode?: 'modal' | 'page';
+  primaryButtonLabel?: string;
+  onPrimaryAction?: () => void;
+  onBack?: () => void;
 }
 
 interface JointRiskResult {
@@ -80,9 +84,14 @@ export default function HealthReportModal({
   isOpen,
   profile,
   onClose,
+  mode = 'modal',
+  primaryButtonLabel,
+  onPrimaryAction,
+  onBack,
 }: HealthReportModalProps) {
   if (!isOpen) return null;
 
+  const isPage = mode === 'page';
   const bmiData = calculateBmi(profile.weight, profile.height);
   const mhr = calculateMhr(profile.age);
   const zones = calculateHrZones(mhr);
@@ -114,27 +123,45 @@ export default function HealthReportModal({
           badge: 'bg-green-500/15 text-green-300 border-green-500/35',
         };
 
-  return (
+  const buttonText =
+    primaryButtonLabel || (isPage ? 'مستعد الآن للبرنامج' : 'فهمت، العودة للبرنامج');
+
+  const cardBody = (
     <div
-      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="health-modal-title"
+      className={
+        isPage
+          ? 'mx-auto w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 text-white shadow-2xl sm:rounded-[2rem]'
+          : 'max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-slate-800 bg-slate-900 text-white shadow-2xl sm:max-h-[92vh] sm:rounded-[2rem]'
+      }
     >
-      <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-slate-800 bg-slate-900 text-white shadow-2xl sm:max-h-[92vh] sm:rounded-[2rem]">
-        {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-gradient-to-l from-amber-600 to-red-600 px-5 py-4 sm:px-7 sm:py-5">
-          <div>
-            <h2
-              id="health-modal-title"
-              className="font-display text-xl font-black text-white sm:text-2xl"
-            >
-              نتيجة اختبار جسدك
-            </h2>
-            <p className="mt-0.5 text-xs font-medium text-white/85">
-              ملخص وزنك ونبضك وتأثير ذلك على مفاصلك
-            </p>
-          </div>
+      {/* Header */}
+      <div
+        className={`flex items-center justify-between gap-4 bg-gradient-to-l from-amber-600 to-red-600 px-5 py-4 sm:px-7 sm:py-5 ${
+          isPage ? '' : 'sticky top-0 z-10'
+        }`}
+      >
+        <div>
+          <h2
+            id="health-modal-title"
+            className="font-display text-xl font-black text-white sm:text-2xl"
+          >
+            ملفك الفسيولوجي
+          </h2>
+          <p className="mt-0.5 text-xs font-medium text-white/85">
+            ملخص وزنك ونبضك وتأثير ذلك على مفاصلك
+          </p>
+        </div>
+
+        {isPage && onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-black/25 px-3 text-xs font-bold text-white transition-all hover:bg-black/40 active:scale-[0.97]"
+          >
+            <ArrowRight className="h-4 w-4" />
+            <span>تعديل البيانات</span>
+          </button>
+        ) : (
           <button
             type="button"
             onClick={onClose}
@@ -144,101 +171,120 @@ export default function HealthReportModal({
             <span className="hidden sm:inline">إغلاق</span>
             <X className="h-4 w-4" />
           </button>
-        </div>
-
-        <div className="space-y-4 p-4 pb-6 sm:space-y-5 sm:p-7">
-          {/* Primary Focus: Weight & Joint Impact Card */}
-          <div className={`rounded-3xl border p-5 ${riskCardStyles.card}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-                {riskCardStyles.icon}
-                <span>تأثير الوزن على المفاصل</span>
-              </div>
-              <span
-                className={`rounded-lg border px-2.5 py-1 text-xs font-black ${riskCardStyles.badge}`}
-              >
-                {jointRisk.level === 'safe' ? 'آمن' : 'تحذير'}
-              </span>
-            </div>
-
-            <p className={`mt-3 font-display text-2xl font-black ${riskCardStyles.title}`}>
-              {jointRisk.label}
-            </p>
-            <p className="mt-2 text-sm leading-6 text-slate-200">
-              {jointRisk.summary}
-            </p>
-
-            <ul className="mt-4 space-y-2 border-t border-white/10 pt-3.5 text-xs leading-6 text-slate-200">
-              {jointRisk.tips.map((tip) => (
-                <li key={tip} className="flex items-start gap-2">
-                  <span
-                    className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${
-                      jointRisk.level === 'danger'
-                        ? 'bg-red-400'
-                        : jointRisk.level === 'warning'
-                        ? 'bg-amber-400'
-                        : 'bg-green-400'
-                    }`}
-                  />
-                  <span>{tip}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 2 Compact Metric Cards: BMI + Target HR */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
-                <Scale className="h-4 w-4 text-green-400" />
-                <span>مؤشر كتلة الجسم (BMI)</span>
-              </div>
-              <p className="mt-2.5 font-mono text-3xl font-black text-white tabular-nums">
-                {bmiData.bmi}
-              </p>
-              <p className="mt-1 text-xs font-bold text-green-400">
-                التصنيف: {bmiData.category}
-              </p>
-              <p className="mt-2.5 border-t border-slate-800 pt-2 text-[11px] text-slate-400 tabular-nums">
-                الوزن المثالي للعداء: {bmiData.idealWeightMin} – {bmiData.idealWeightMax} كجم
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
-                <HeartPulse className="h-4 w-4 text-orange-400" />
-                <span>النبض المستهدف</span>
-              </div>
-              <p className="mt-2.5 font-mono text-3xl font-black text-white tabular-nums">
-                {mhr}{' '}
-                <span className="text-xs font-medium text-slate-400">نبضة/د</span>
-              </p>
-              <div className="mt-2.5 space-y-1 border-t border-slate-800 pt-2 text-[11px] text-slate-300 tabular-nums">
-                <p>
-                  حرق الدهون (60–70%):{' '}
-                  <span className="font-mono font-bold text-green-400">
-                    {zones.zone2Low}–{zones.zone2High}
-                  </span>
-                </p>
-                <p>
-                  التحمل الهوائي (70–80%):{' '}
-                  <span className="font-mono font-bold text-orange-400">
-                    {zones.zone3Low}–{zones.zone3High}
-                  </span>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-12 w-full cursor-pointer items-center justify-center rounded-2xl border-b-4 border-green-700 bg-green-500 text-sm font-black text-slate-950 shadow-md shadow-green-500/20 transition-all hover:bg-green-400 active:translate-y-[2px] active:border-b-2"
-          >
-            فهمت، العودة للبرنامج
-          </button>
-        </div>
+        )}
       </div>
+
+      <div className="space-y-4 p-4 pb-6 sm:space-y-5 sm:p-7">
+        {/* Primary Focus: Weight & Joint Impact Card */}
+        <div className={`rounded-3xl border p-5 ${riskCardStyles.card}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
+              {riskCardStyles.icon}
+              <span>تأثير الوزن على المفاصل</span>
+            </div>
+            <span
+              className={`rounded-lg border px-2.5 py-1 text-xs font-black ${riskCardStyles.badge}`}
+            >
+              {jointRisk.level === 'safe' ? 'آمن' : 'تحذير'}
+            </span>
+          </div>
+
+          <p className={`mt-3 font-display text-2xl font-black ${riskCardStyles.title}`}>
+            {jointRisk.label}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-slate-200">
+            {jointRisk.summary}
+          </p>
+
+          <ul className="mt-4 space-y-2 border-t border-white/10 pt-3.5 text-xs leading-6 text-slate-200">
+            {jointRisk.tips.map((tip) => (
+              <li key={tip} className="flex items-start gap-2">
+                <span
+                  className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${
+                    jointRisk.level === 'danger'
+                      ? 'bg-red-400'
+                      : jointRisk.level === 'warning'
+                      ? 'bg-amber-400'
+                      : 'bg-green-400'
+                  }`}
+                />
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* 2 Compact Metric Cards: BMI + Target HR */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
+              <Scale className="h-4 w-4 text-green-400" />
+              <span>مؤشر كتلة الجسم (BMI)</span>
+            </div>
+            <p className="mt-2.5 font-mono text-3xl font-black text-white tabular-nums">
+              {bmiData.bmi}
+            </p>
+            <p className="mt-1 text-xs font-bold text-green-400">
+              التصنيف: {bmiData.category}
+            </p>
+            <p className="mt-2.5 border-t border-slate-800 pt-2 text-[11px] text-slate-400 tabular-nums">
+              الوزن المثالي للعداء: {bmiData.idealWeightMin} – {bmiData.idealWeightMax} كجم
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
+              <HeartPulse className="h-4 w-4 text-orange-400" />
+              <span>النبض المستهدف</span>
+            </div>
+            <p className="mt-2.5 font-mono text-3xl font-black text-white tabular-nums">
+              {mhr}{' '}
+              <span className="text-xs font-medium text-slate-400">نبضة/د</span>
+            </p>
+            <div className="mt-2.5 space-y-1 border-t border-slate-800 pt-2 text-[11px] text-slate-300 tabular-nums">
+              <p>
+                حرق الدهون (60–70%):{' '}
+                <span className="font-mono font-bold text-green-400">
+                  {zones.zone2Low}–{zones.zone2High}
+                </span>
+              </p>
+              <p>
+                التحمل الهوائي (70–80%):{' '}
+                <span className="font-mono font-bold text-orange-400">
+                  {zones.zone3Low}–{zones.zone3High}
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onPrimaryAction ?? onClose}
+          className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl border-b-4 border-green-700 bg-green-500 text-base font-black text-slate-950 shadow-lg shadow-green-500/25 transition-all hover:bg-green-400 active:translate-y-[2px] active:border-b-2"
+        >
+          {buttonText}
+        </button>
+      </div>
+    </div>
+  );
+
+  if (isPage) {
+    return (
+      <section aria-labelledby="health-modal-title" className="w-full py-2 sm:py-4">
+        {cardBody}
+      </section>
+    );
+  }
+
+  return (
+    <div
+      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="health-modal-title"
+    >
+      {cardBody}
     </div>
   );
 }

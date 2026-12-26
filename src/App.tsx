@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, HeartPulse, LogOut, X } from 'lucide-react';
+import { ChevronDown, HeartPulse, LogIn, LogOut, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import HealthReportModal from './components/HealthReportModal';
 import LandingPage from './components/LandingPage';
@@ -25,6 +25,10 @@ import type {
   UserProfileInput,
 } from './types/runz';
 
+type OnboardingStep = 'form' | 'profile_report' | 'auth';
+
+const PENDING_PROFILE_STORAGE_KEY = 'MOFIT_PENDING_PROFILE';
+
 const DEFAULT_PROFILE: UserProfileInput = {
   gender: 'male',
   age: 29,
@@ -35,11 +39,45 @@ const DEFAULT_PROFILE: UserProfileInput = {
   programType: 'weekly_full',
 };
 
+function readPendingProfile(): UserProfileInput | null {
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as UserProfileInput;
+  } catch {
+    return null;
+  }
+}
+
+function savePendingProfile(next: UserProfileInput) {
+  try {
+    window.sessionStorage.setItem(PENDING_PROFILE_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearPendingProfile() {
+  try {
+    window.sessionStorage.removeItem(PENDING_PROFILE_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [initializing, setInitializing] = useState(true);
 
-  const [profile, setProfile] = useState<UserProfileInput>(DEFAULT_PROFILE);
+  const [step, setStep] = useState<OnboardingStep>('form');
+  const [authInitialView, setAuthInitialView] = useState<'register' | 'login'>('register');
+  const [hasPendingProfile, setHasPendingProfile] = useState<boolean>(() =>
+    Boolean(readPendingProfile())
+  );
+
+  const [profile, setProfile] = useState<UserProfileInput>(
+    () => readPendingProfile() ?? DEFAULT_PROFILE
+  );
   const [program, setProgram] = useState<CoachingProgram | null>(null);
   const [programId, setProgramId] = useState<string | null>(null);
   const [completions, setCompletions] = useState<SessionCompletionMap>({});
@@ -90,6 +128,50 @@ export default function App() {
       document.removeEventListener('keydown', handleEscape);
     };
   }, [isAccountMenuOpen]);
+
+  // Generate & save initial program for an authenticated user
+  const generateAndSaveProgram = async (
+    userId: string,
+    targetProfile: UserProfileInput
+  ) => {
+    setIsGenerating(true);
+    setBanner(null);
+
+    try {
+      const res = await fetch('/api/gemini/generate-initial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile: targetProfile }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'تعذّر توليد البرنامج التدريبي.');
+      }
+      const generated = data.program as CoachingProgram;
+
+      await upsertAthleteProfile(userId, targetProfile);
+      const newId = await saveNewActiveProgram(userId, generated);
+      setProgramId(newId);
+      setProgram(generated);
+      setCompletions({});
+      clearPendingProfile();
+      setHasPendingProfile(false);
+      setBanner({
+        type: 'success',
+        text: 'تم تجهيز برنامجك التدريبي بنجاح.',
+      });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'حدث خطأ أثناء توليد البرنامج التدريبي.',
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   // Hydrate Supabase session on boot
   useEffect(() => {
@@ -146,11 +228,19 @@ export default function App() {
     };
   }, []);
 
-  // Load saved user data right after normal login
+  // After Step 3 sign-in: either auto-generate from the profile entered in Steps 1–2,
+  // or load the returning user's saved program straight away.
   const handleLoginSuccess = async (nextSession: AuthSession) => {
     setSession(nextSession);
     setBanner(null);
     triggerWelcome(nextSession.username);
+
+    const pending = readPendingProfile();
+    if (pending && hasPendingProfile) {
+      setProfile(pending);
+      await generateAndSaveProgram(nextSession.userId, pending);
+      return;
+    }
 
     if (supabase) {
       try {
@@ -192,46 +282,22 @@ export default function App() {
     setCompletions({});
     setWelcomeText(null);
     setBanner(null);
+    clearPendingProfile();
+    setHasPendingProfile(false);
+    setStep('form');
+  };
+
+  const handleGuestFormSubmit = () => {
+    savePendingProfile(profile);
+    setHasPendingProfile(true);
+    setBanner(null);
+    setStep('profile_report');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleGenerateInitial = async () => {
     if (!session) return;
-    setIsGenerating(true);
-    setBanner(null);
-
-    try {
-      const res = await fetch('/api/gemini/generate-initial', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || 'تعذّر توليد البرنامج التدريبي.');
-      }
-      const generated = data.program as CoachingProgram;
-
-      await upsertAthleteProfile(session.userId, profile);
-      const newId = await saveNewActiveProgram(session.userId, generated);
-      setProgramId(newId);
-
-      setProgram(generated);
-      setCompletions({});
-      setBanner({
-        type: 'success',
-        text: 'تم تجهيز برنامجك التدريبي بنجاح.',
-      });
-    } catch (err) {
-      setBanner({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'حدث خطأ أثناء توليد البرنامج التدريبي.',
-      });
-    } finally {
-      setIsGenerating(false);
-    }
+    await generateAndSaveProgram(session.userId, profile);
   };
 
   const handleGenerateNextMonth = async (nextMonthNumber: number) => {
@@ -316,14 +382,16 @@ export default function App() {
     setBanner(null);
   };
 
-  if (initializing) {
+  if (initializing || (session && !program && isGenerating)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">
         <div className="text-center">
           <div className="inline-flex items-center justify-center rounded-3xl border border-slate-800 bg-slate-900/80 px-6 py-4 shadow-[0_0_40px_-10px_rgba(57,255,20,0.4)]">
             <MofitLogo variant="dark" size="lg" />
           </div>
-          <p className="mt-2 text-xs text-slate-400">جارٍ تهيئة المحرك العلمي...</p>
+          <p className="mt-4 text-sm font-semibold text-slate-300">
+            {isGenerating ? 'جارٍ تجهيز برنامجك التدريبي...' : 'جارٍ التحميل...'}
+          </p>
         </div>
       </div>
     );
@@ -347,8 +415,24 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {!session ? (
-        <LandingPage onLoginSuccess={(s) => void handleLoginSuccess(s)} />
+      {/* Step 3: Auth page (after 'مستعد الآن للبرنامج' or direct login click) */}
+      {!session && step === 'auth' ? (
+        <LandingPage
+          initialView={authInitialView}
+          onBack={() =>
+            setStep(
+              authInitialView === 'login' && !hasPendingProfile
+                ? 'form'
+                : 'profile_report'
+            )
+          }
+          backLabel={
+            authInitialView === 'login' && !hasPendingProfile
+              ? 'العودة للبيانات'
+              : 'العودة لملفك الفسيولوجي'
+          }
+          onLoginSuccess={(s) => void handleLoginSuccess(s)}
+        />
       ) : (
         <div className="min-h-screen bg-slate-50 md:bg-slate-100 md:px-6 md:py-8">
           <div className="mx-auto min-h-screen max-w-6xl bg-slate-50 md:min-h-0 md:rounded-[2.25rem] md:border-[6px] md:border-slate-200 md:p-8 md:shadow-2xl">
@@ -364,90 +448,104 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  {/* Body test trigger */}
-                  <button
-                    type="button"
-                    onClick={() => setIsHealthModalOpen(true)}
-                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3 text-xs font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b sm:px-3.5"
-                  >
-                    <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
-                    <span>اختبار جسدك؟</span>
-                  </button>
-
-                  {/* Progressive Account Menu (keeps logout clean & deliberate) */}
-                  <div ref={accountMenuRef} className="relative">
+                {session ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    {/* Physiological Profile trigger */}
                     <button
                       type="button"
-                      onClick={() => setIsAccountMenuOpen((prev) => !prev)}
-                      aria-expanded={isAccountMenuOpen}
-                      aria-haspopup="menu"
-                      aria-label="قائمة الحساب"
-                      className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-2.5 text-xs font-bold text-slate-900 shadow-sm transition-all hover:bg-slate-100 active:translate-y-[1px] active:border-b sm:px-3"
+                      onClick={() => setIsHealthModalOpen(true)}
+                      className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3 text-xs font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b sm:px-3.5"
                     >
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-950 text-[11px] font-black text-green-400">
-                        {(session.username?.trim()?.[0] || 'ع').toUpperCase()}
-                      </span>
-                      <span className="hidden max-w-[110px] truncate sm:inline">
-                        {session.username}
-                      </span>
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 text-slate-500 transition-transform duration-150 ${
-                          isAccountMenuOpen ? 'rotate-180' : ''
-                        }`}
-                      />
+                      <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
+                      <span>ملفك الفسيولوجي</span>
                     </button>
 
-                    <AnimatePresence>
-                      {isAccountMenuOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                          transition={{ duration: 0.14 }}
-                          role="menu"
-                          className="absolute left-0 top-[calc(100%+0.5rem)] z-40 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
-                        >
-                          <div className="border-b border-slate-100 px-3 py-2.5">
-                            <p className="truncate text-sm font-black text-slate-950">
-                              {session.username}
-                            </p>
-                            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                              حساب العداء
-                            </p>
-                          </div>
+                    {/* Progressive Account Menu (keeps logout clean & deliberate) */}
+                    <div ref={accountMenuRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+                        aria-expanded={isAccountMenuOpen}
+                        aria-haspopup="menu"
+                        aria-label="قائمة الحساب"
+                        className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-2.5 text-xs font-bold text-slate-900 shadow-sm transition-all hover:bg-slate-100 active:translate-y-[1px] active:border-b sm:px-3"
+                      >
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-950 text-[11px] font-black text-green-400">
+                          {(session.username?.trim()?.[0] || 'ع').toUpperCase()}
+                        </span>
+                        <span className="hidden max-w-[110px] truncate sm:inline">
+                          {session.username}
+                        </span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 text-slate-500 transition-transform duration-150 ${
+                            isAccountMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
 
-                          <div className="py-1">
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setIsAccountMenuOpen(false);
-                                setIsHealthModalOpen(true);
-                              }}
-                              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100"
-                            >
-                              <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
-                              <span>اختبار جسدك؟</span>
-                            </button>
-                          </div>
+                      <AnimatePresence>
+                        {isAccountMenuOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                            transition={{ duration: 0.14 }}
+                            role="menu"
+                            className="absolute left-0 top-[calc(100%+0.5rem)] z-40 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                          >
+                            <div className="border-b border-slate-100 px-3 py-2.5">
+                              <p className="truncate text-sm font-black text-slate-950">
+                                {session.username}
+                              </p>
+                              <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                                حساب العداء
+                              </p>
+                            </div>
 
-                          <div className="border-t border-slate-100 pt-1">
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => void handleLogout()}
-                              className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-red-600 transition-colors hover:bg-red-50 active:bg-red-100"
-                            >
-                              <LogOut className="h-4 w-4 shrink-0" />
-                              <span>تسجيل الخروج</span>
-                            </button>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                            <div className="py-1">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setIsAccountMenuOpen(false);
+                                  setIsHealthModalOpen(true);
+                                }}
+                                className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100"
+                              >
+                                <HeartPulse className="h-4 w-4 shrink-0 text-green-600" />
+                                <span>ملفك الفسيولوجي</span>
+                              </button>
+                            </div>
+
+                            <div className="border-t border-slate-100 pt-1">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => void handleLogout()}
+                                className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-red-600 transition-colors hover:bg-red-50 active:bg-red-100"
+                              >
+                                <LogOut className="h-4 w-4 shrink-0" />
+                                <span>تسجيل الخروج</span>
+                              </button>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthInitialView('login');
+                      setStep('auth');
+                    }}
+                    className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 border-b-2 border-b-slate-300 bg-white px-3.5 text-xs font-black text-slate-900 shadow-sm transition-all hover:border-green-500/70 hover:bg-green-50/40 active:translate-y-[1px] active:border-b"
+                  >
+                    <LogIn className="h-4 w-4 shrink-0 text-green-600" />
+                    <span>تسجيل الدخول</span>
+                  </button>
+                )}
               </div>
             </header>
 
@@ -476,8 +574,25 @@ export default function App() {
                 </div>
               )}
 
-              {/* Main content: 12-col Input Simulator OR ProgramView */}
-              {!program ? (
+              {/* Step 2 (Guest): Physiological Profile Page */}
+              {!session && step === 'profile_report' ? (
+                <HealthReportModal
+                  mode="page"
+                  isOpen
+                  profile={profile}
+                  onClose={() => setStep('form')}
+                  onBack={() => setStep('form')}
+                  primaryButtonLabel="مستعد الآن للبرنامج"
+                  onPrimaryAction={() => {
+                    savePendingProfile(profile);
+                    setHasPendingProfile(true);
+                    setAuthInitialView('register');
+                    setStep('auth');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              ) : !session || !program ? (
+                /* Step 1 (Home / Form): Training Data Page */
                 <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-12">
                   {/* Right Column (5 cols — Compact Dark Intro Card) */}
                   <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-xl sm:p-7 lg:col-span-5 lg:rounded-[2rem]">
@@ -514,11 +629,18 @@ export default function App() {
                       value={profile}
                       isGenerating={isGenerating}
                       onChange={setProfile}
-                      onSubmit={() => void handleGenerateInitial()}
+                      onSubmit={() => {
+                        if (!session) {
+                          handleGuestFormSubmit();
+                        } else {
+                          void handleGenerateInitial();
+                        }
+                      }}
                     />
                   </div>
                 </div>
               ) : (
+                /* Step 4 (Logged-in): Program View — 100% unchanged */
                 <ProgramView
                   program={program}
                   profile={profile}
@@ -542,11 +664,13 @@ export default function App() {
             </main>
           </div>
 
-          <HealthReportModal
-            isOpen={isHealthModalOpen}
-            profile={profile}
-            onClose={() => setIsHealthModalOpen(false)}
-          />
+          {session && (
+            <HealthReportModal
+              isOpen={isHealthModalOpen}
+              profile={profile}
+              onClose={() => setIsHealthModalOpen(false)}
+            />
+          )}
         </div>
       )}
     </>
