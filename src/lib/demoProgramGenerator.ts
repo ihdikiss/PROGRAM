@@ -391,7 +391,7 @@ export function generateDemoInitialProgram(
   const levelLabel = LEVEL_LABELS[profile.skillLevel];
 
   return {
-    title: `برنامج RUNZ التدريبي — ${goalLabel}`,
+    title: `برنامج MOFIT التدريبي — ${goalLabel}`,
     overview: `خطة جري مخصصة لمستوى ${levelLabel} لبناء اللياقة وتحقيق هدفك بالتدرج الآمن. أقصى نبض نظري ${mhr} نبضة/دقيقة، ونطاق الجري الهوائي الأساسي ${zones.zone2Low}–${zones.zone2High} نبضة/دقيقة، مع أسبوع استشفاء في نهاية كل شهر لتثبيت التطور.`,
     months: [firstMonth],
     safetyWarnings: [

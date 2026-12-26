@@ -3,6 +3,7 @@ import { ChevronDown, HeartPulse, LogOut, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import HealthReportModal from './components/HealthReportModal';
 import LandingPage from './components/LandingPage';
+import MofitLogo from './components/MofitLogo';
 import ProgramView from './components/ProgramView';
 import UserForm from './components/UserForm';
 import {
@@ -319,9 +320,9 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 text-white">
         <div className="text-center">
-          <p className="font-display text-4xl font-black italic tracking-tighter">
-            RUNZ<span className="text-green-500">.ENGINE</span>
-          </p>
+          <div className="inline-flex items-center justify-center rounded-3xl border border-slate-800 bg-slate-900/80 px-6 py-4 shadow-[0_0_40px_-10px_rgba(57,255,20,0.4)]">
+            <MofitLogo variant="dark" size="lg" />
+          </div>
           <p className="mt-2 text-xs text-slate-400">جارٍ تهيئة المحرك العلمي...</p>
         </div>
       </div>
@@ -355,10 +356,10 @@ export default function App() {
             <header className="no-print sticky top-0 z-30 border-b border-slate-200/90 bg-slate-50/95 px-4 py-2.5 backdrop-blur-md md:static md:mb-8 md:rounded-none md:bg-transparent md:px-0 md:pb-6 md:pt-0 md:backdrop-blur-none">
               <div className="flex h-11 items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h1 className="font-display text-2xl font-black italic leading-none tracking-tighter text-slate-950 sm:text-3xl md:text-4xl">
-                    RUNZ<span className="text-green-500">.ENGINE</span>
+                  <h1 className="flex items-center">
+                    <MofitLogo variant="light" size="md" />
                   </h1>
-                  <p className="mt-1 hidden text-xs font-medium text-slate-500 md:block">
+                  <p className="mt-0.5 hidden text-xs font-medium text-slate-500 md:block">
                     خطة جري مخصصة لهدفك ومستواك.
                   </p>
                 </div>
@@ -502,7 +503,7 @@ export default function App() {
 
                     <div className="relative z-10 mt-5 hidden border-t border-slate-800 pt-4 sm:block lg:mt-8">
                       <p className="font-mono text-xs font-bold uppercase tracking-widest text-slate-400">
-                        RUNZ PERFORMANCE SYSTEM
+                        MOFIT PERFORMANCE SYSTEM
                       </p>
                     </div>
                   </div>
@@ -532,10 +533,10 @@ export default function App() {
               {/* Minimal Footer */}
               <footer className="no-print mt-8 flex flex-col items-center justify-between gap-1.5 border-t border-slate-200 pb-6 pt-5 text-xs text-slate-500 sm:mt-10 sm:flex-row sm:pb-0">
                 <p className="font-medium">
-                  RUNZ — خطة جري متدرجة لتحقيق هدفك
+                  MOFIT — خطة جري متدرجة لتحقيق هدفك
                 </p>
                 <p className="font-mono font-semibold text-slate-400">
-                  RUNZ Performance System • 2026
+                  MOFIT Performance System • 2026
                 </p>
               </footer>
             </main>

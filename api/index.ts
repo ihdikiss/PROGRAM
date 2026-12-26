@@ -48,7 +48,7 @@ export function createApiRouter() {
   router.get('/health', (_req, res) => {
     res.json({
       ok: true,
-      service: 'RUNZ API',
+      service: 'MOFIT API',
       provider: (process.env.AI_PROVIDER || 'gemini').toLowerCase(),
     });
   });

@@ -18,6 +18,7 @@ import {
   supabase,
 } from '../lib/supabaseClient';
 import type { AuthSession } from '../types/runz';
+import MofitLogo from './MofitLogo';
 
 interface LandingPageProps {
   onLoginSuccess: (session: AuthSession) => void;
@@ -247,11 +248,8 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
             }}
             className="group flex min-h-[44px] cursor-pointer items-center gap-2.5 focus-visible:outline-none"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-lg font-black italic text-slate-950 transition-colors duration-200 group-hover:bg-green-500 sm:h-11 sm:w-11 sm:text-xl">
-              R
-            </span>
-            <span className="font-display text-2xl font-black italic uppercase tracking-tighter text-white">
-              RUNZ
+            <span className="inline-flex items-center rounded-2xl border border-slate-800/90 bg-slate-900/75 px-3.5 py-2 shadow-lg shadow-black/40 backdrop-blur-md transition-all duration-200 group-hover:border-green-400/50 group-hover:shadow-[0_0_24px_-6px_rgba(57,255,20,0.4)]">
+              <MofitLogo variant="dark" size="md" />
             </span>
           </button>
 
@@ -341,7 +339,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
               >
                 <div className="mb-5">
                   <h2 className="font-display text-2xl font-black text-white">
-                    إنشاء حساب جديد في RUNZ
+                    إنشاء حساب جديد في MOFIT
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
                     أنشئ حسابك لبناء برنامجك وحفظ تقدمك الأسبوعي والشهري.
@@ -452,7 +450,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                 className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/60 p-5 backdrop-blur-xl sm:p-8"
               >
                 <h2 className="font-display text-2xl font-black text-white">
-                  تسجيل الدخول إلى RUNZ
+                  تسجيل الدخول إلى MOFIT
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
                   أدخل بريدك الإلكتروني وكلمة المرور لاستئناف برنامجك المحفوظ.
