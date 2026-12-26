@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, HeartPulse, LogIn, LogOut, ShoppingBag, X } from 'lucide-react';
+import { ChevronDown, Gift, HeartPulse, LogIn, LogOut, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import HealthReportModal from './components/HealthReportModal';
 import LandingPage from './components/LandingPage';
@@ -451,16 +451,26 @@ export default function App() {
 
                 {session ? (
                   <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                    {/* MOFIT Store Link beside Physiological Profile */}
+                    {/* MOFIT Store Discovery Button beside Physiological Profile */}
                     <a
                       href={MOFIT_STORE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-b-2 border-green-700 bg-green-500 px-2.5 text-[11px] font-black text-slate-950 shadow-sm transition-all hover:bg-green-400 active:translate-y-[1px] active:border-b sm:px-3.5 sm:text-xs"
+                      className="group relative inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-xl border-b-[3px] border-green-700 bg-gradient-to-l from-emerald-500 via-green-500 to-green-400 px-2.5 text-[11px] font-black text-slate-950 shadow-[0_6px_20px_-6px_rgba(34,197,94,0.7)] transition-all duration-200 hover:-translate-y-[1px] hover:shadow-[0_10px_26px_-6px_rgba(34,197,94,0.9)] active:translate-y-[1px] active:border-b sm:px-3.5 sm:text-xs"
                     >
-                      <ShoppingBag className="h-4 w-4 shrink-0" />
-                      <span className="sm:hidden">المتجر</span>
-                      <span className="hidden sm:inline">متجر المعدات</span>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                      />
+                      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-slate-950/50" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-slate-950" />
+                      </span>
+                      <ShoppingBag className="relative z-10 h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                      <span className="relative z-10 sm:hidden">معداتك</span>
+                      <span className="relative z-10 hidden sm:inline">
+                        متجر معداتك الرياضية
+                      </span>
                     </a>
 
                     {/* Physiological Profile trigger */}
@@ -538,7 +548,7 @@ export default function App() {
                                 className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-right text-xs font-bold text-slate-800 transition-colors hover:bg-green-50"
                               >
                                 <ShoppingBag className="h-4 w-4 shrink-0 text-green-600" />
-                                <span>متجر المعدات الرياضية</span>
+                                <span>متجر معداتك الرياضية</span>
                               </a>
                             </div>
 
@@ -564,11 +574,21 @@ export default function App() {
                       href={MOFIT_STORE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-b-2 border-green-700 bg-green-500 px-2.5 text-[11px] font-black text-slate-950 shadow-sm transition-all hover:bg-green-400 active:translate-y-[1px] active:border-b sm:px-3.5 sm:text-xs"
+                      className="group relative inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-xl border-b-[3px] border-green-700 bg-gradient-to-l from-emerald-500 via-green-500 to-green-400 px-2.5 text-[11px] font-black text-slate-950 shadow-[0_6px_20px_-6px_rgba(34,197,94,0.7)] transition-all duration-200 hover:-translate-y-[1px] hover:shadow-[0_10px_26px_-6px_rgba(34,197,94,0.9)] active:translate-y-[1px] active:border-b sm:px-3.5 sm:text-xs"
                     >
-                      <ShoppingBag className="h-4 w-4 shrink-0" />
-                      <span className="sm:hidden">المتجر</span>
-                      <span className="hidden sm:inline">متجر المعدات</span>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                      />
+                      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-slate-950/50" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-slate-950" />
+                      </span>
+                      <ShoppingBag className="relative z-10 h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                      <span className="relative z-10 sm:hidden">معداتك</span>
+                      <span className="relative z-10 hidden sm:inline">
+                        متجر معداتك الرياضية
+                      </span>
                     </a>
                     <button
                       type="button"
@@ -631,32 +651,129 @@ export default function App() {
               ) : !session || !program ? (
                 /* Step 1 (Home / Form): Training Data Page */
                 <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-12">
-                  {/* Right Column (5 cols — Compact Dark Intro Card) */}
+                  {/* Right Column (5 cols — Editorial Brand Hero Card) */}
                   <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-xl sm:p-7 lg:col-span-5 lg:rounded-[2rem]">
                     <div
-                      className="pointer-events-none absolute -bottom-24 -left-24 h-56 w-56 rounded-full bg-green-500/20 blur-[80px]"
+                      className="pointer-events-none absolute -bottom-24 -left-24 h-60 w-60 rounded-full bg-green-500/20 blur-[85px]"
+                      aria-hidden="true"
+                    />
+                    <div
+                      className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-emerald-400/10 blur-[65px]"
                       aria-hidden="true"
                     />
 
                     <div className="relative z-10">
-                      <span className="inline-block rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-1 text-xs font-bold text-green-400">
-                        برنامج جري مخصص
-                      </span>
+                      {/* Brand Lockup Line */}
+                      <div className="flex items-center gap-2.5" dir="ltr">
+                        <span
+                          aria-hidden="true"
+                          className="h-[3px] w-7 rounded-full bg-green-400 shadow-[0_0_12px_rgba(74,222,128,0.85)]"
+                        />
+                        <span className="font-display text-sm font-black tracking-[0.24em] text-green-400">
+                          MOFIT
+                        </span>
+                      </div>
 
-                      <h2 className="font-display mt-3 text-2xl font-black leading-snug tracking-tight text-white sm:mt-5 sm:text-3xl">
-                        خطتك الأسبوعية{' '}
-                        <span className="text-green-400">لتحقيق هدفك</span>
+                      {/* Primary Brand Statement */}
+                      <h2 className="font-display mt-3.5 text-2xl font-black leading-[1.32] tracking-tight text-white sm:mt-5 sm:text-[1.95rem] lg:text-[2.15rem]">
+                        <span className="block">
+                          مدربك{' '}
+                          <span className="bg-gradient-to-l from-green-300 via-green-400 to-emerald-400 bg-clip-text text-transparent">
+                            ومتجرك الرياضي
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-white">
+                          في مكان واحد.
+                        </span>
                       </h2>
 
-                      <p className="mt-2.5 text-sm leading-6 text-slate-300">
-                        خطة جري متدرجة حسب مستواك وهدفك لتحسين اللياقة وحرق الدهون والاستعداد للسباق بأمان.
+                      {/* Creative Accent-Ruled Subheadline */}
+                      <p className="mt-3.5 border-r-2 border-green-400/75 pr-3.5 text-sm leading-7 text-slate-300 sm:mt-4 sm:text-[15px]">
+                        <strong className="font-bold text-white">
+                          برامج تدريبية مجانية
+                        </strong>{' '}
+                        ومعدات رياضية{' '}
+                        <strong className="font-bold text-green-300">
+                          بأثمنة تنافسية في المغرب.
+                        </strong>
                       </p>
                     </div>
 
-                    <div className="relative z-10 mt-5 hidden border-t border-slate-800 pt-4 sm:block lg:mt-8">
-                      <p className="font-mono text-xs font-bold uppercase tracking-widest text-slate-400">
-                        MOFIT PERFORMANCE SYSTEM
-                      </p>
+                    <div className="relative z-10 mt-6 flex flex-1 flex-col items-stretch justify-center gap-3.5 border-t border-slate-800/80 pt-5 lg:mt-8 lg:gap-4 lg:pt-7">
+                      {/* Progressive Week-1 Gift Teaser */}
+                      <div className="relative overflow-hidden rounded-2xl border border-amber-300/25 bg-gradient-to-l from-green-500/12 via-slate-900/90 to-amber-400/12 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                        <div className="flex items-center gap-3">
+                          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-400/15 text-amber-300 shadow-[0_0_20px_-4px_rgba(251,191,36,0.65)]">
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-0 animate-[ping_2.8s_cubic-bezier(0,0,0.2,1)_infinite] rounded-xl bg-amber-300/20"
+                            />
+                            <Gift className="relative h-5 w-5" />
+                          </span>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] font-black leading-snug text-white sm:text-sm">
+                              أكمل{' '}
+                              <span className="text-green-400">أسبوعك الأول</span>{' '}
+                              لتفتح{' '}
+                              <span className="bg-gradient-to-l from-amber-200 via-amber-300 to-yellow-200 bg-clip-text text-transparent">
+                                هدية قيّمة من متجرنا
+                              </span>
+                            </p>
+
+                            {/* 3-Session Progressive Track -> Gift */}
+                            <div
+                              className="mt-2.5 flex items-center gap-1.5"
+                              aria-hidden="true"
+                            >
+                              <span className="h-1.5 flex-1 rounded-full bg-green-400/90 shadow-[0_0_8px_rgba(74,222,128,0.6)]" />
+                              <span className="h-1.5 flex-1 rounded-full bg-gradient-to-l from-green-400/80 to-emerald-300/45" />
+                              <span className="h-1.5 flex-1 rounded-full bg-gradient-to-l from-emerald-300/45 to-amber-300/80" />
+                              <span className="mr-0.5 text-[10px] font-black tracking-tight text-amber-300">
+                                3 حصص
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <a
+                        href={MOFIT_STORE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="متجر معداتك الرياضية MOFIT"
+                        className="group relative inline-flex w-full cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-2xl border-b-[4px] border-green-700 bg-gradient-to-l from-emerald-500 via-green-500 to-green-400 px-6 py-4 font-black text-slate-950 shadow-[0_12px_34px_-8px_rgba(34,197,94,0.8)] transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_18px_42px_-6px_rgba(34,197,94,0.95)] active:translate-y-[2px] active:border-b-2 lg:flex-col lg:gap-3.5 lg:rounded-3xl lg:border-b-[5px] lg:py-8 lg:active:border-b-[2px]"
+                      >
+                        {/* Light shimmer sweep on hover */}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/45 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+                        />
+
+                        {/* Pulsing discovery dot */}
+                        <span
+                          className="relative flex h-2.5 w-2.5 shrink-0 lg:absolute lg:left-4 lg:top-4"
+                          aria-hidden="true"
+                        >
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-slate-950/50" />
+                          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-slate-950" />
+                        </span>
+
+                        {/* Bag icon with gentle zoom on hover */}
+                        <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950/10 lg:h-16 lg:w-16 lg:rounded-2xl">
+                          <ShoppingBag className="h-5 w-5 text-slate-950 transition-transform duration-200 group-hover:scale-110 lg:h-8 lg:w-8" />
+                        </span>
+
+                        <span className="relative z-10 flex items-center gap-1.5 text-sm font-black tracking-tight sm:text-[15px] lg:text-base">
+                          <span>متجر معداتك الرياضية</span>
+                          <span
+                            aria-hidden="true"
+                            className="inline-block transition-transform duration-200 group-hover:-translate-x-1"
+                          >
+                            ←
+                          </span>
+                        </span>
+                      </a>
                     </div>
                   </div>
 
