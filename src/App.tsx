@@ -32,9 +32,9 @@ const PENDING_PROFILE_STORAGE_KEY = 'MOFIT_PENDING_PROFILE';
 
 const DEFAULT_PROFILE: UserProfileInput = {
   gender: 'male',
-  age: 29,
-  weight: 78,
-  height: 175,
+  age: 0,
+  weight: 0,
+  height: 0,
   skillLevel: 'beginner',
   goal: 'fitness',
   programType: 'weekly_full',

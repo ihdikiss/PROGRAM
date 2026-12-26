@@ -52,36 +52,76 @@ function normalizeNumericText(raw: string, allowDecimal: boolean): string {
   return cleaned;
 }
 
+type SelectField = 'gender' | 'skillLevel' | 'goal' | 'programType';
+type ValidatedField = NumericField | SelectField;
+
 export default function UserForm({
   value,
   isGenerating,
   onChange,
   onSubmit,
 }: UserFormProps) {
+  const startsEmpty =
+    value.age === 0 && value.weight === 0 && value.height === 0;
+
   const [drafts, setDrafts] = useState<Record<NumericField, string>>({
     age: value.age ? String(value.age) : '',
     weight: value.weight ? String(value.weight) : '',
     height: value.height ? String(value.height) : '',
   });
+  const [selectedGender, setSelectedGender] = useState<Gender | ''>(
+    startsEmpty ? '' : value.gender
+  );
+  const [selectedLevel, setSelectedLevel] = useState<SkillLevel | ''>(
+    startsEmpty ? '' : value.skillLevel
+  );
+  const [selectedGoal, setSelectedGoal] = useState<TrainingGoal | ''>(
+    startsEmpty ? '' : value.goal
+  );
+  const [selectedProgramType, setSelectedProgramType] = useState<
+    ProgramType | ''
+  >(startsEmpty ? '' : value.programType);
+
   const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<NumericField, string>>
+    Partial<Record<ValidatedField, string>>
   >({});
 
-  // Sync draft text only when parent profile changes externally (e.g. loaded from DB)
+  // Sync draft text & selections only when a real profile is loaded externally (e.g. from DB)
   useEffect(() => {
+    const hasLoadedProfile =
+      value.age > 0 && value.weight > 0 && value.height > 0;
+
     setDrafts((prev) => {
       const next = { ...prev };
       let changed = false;
       (['age', 'weight', 'height'] as NumericField[]).forEach((field) => {
         const parsed = prev[field] === '' ? NaN : Number(prev[field]);
-        if (parsed !== value[field] && !(prev[field] === '' && value[field] === 0)) {
+        if (
+          parsed !== value[field] &&
+          !(prev[field] === '' && value[field] === 0)
+        ) {
           next[field] = value[field] ? String(value[field]) : '';
           changed = true;
         }
       });
       return changed ? next : prev;
     });
-  }, [value.age, value.weight, value.height]);
+
+    if (hasLoadedProfile) {
+      setSelectedGender(value.gender);
+      setSelectedLevel(value.skillLevel);
+      setSelectedGoal(value.goal);
+      setSelectedProgramType(value.programType);
+    }
+  }, [
+    value.age,
+    value.weight,
+    value.height,
+    value.gender,
+    value.skillLevel,
+    value.goal,
+    value.programType,
+  ]);
 
   const update = <K extends keyof UserProfileInput>(
     key: K,
@@ -100,6 +140,7 @@ export default function UserForm({
     setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
 
     if (cleaned === '' || cleaned === '.') {
+      update(field, 0);
       return;
     }
 
@@ -128,13 +169,23 @@ export default function UserForm({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errors: Partial<Record<NumericField, string>> = {};
+    const errors: Partial<Record<ValidatedField, string>> = {};
     const parsedProfile = { ...value };
+
+    if (!selectedGender) {
+      errors.gender = 'اختر الجنس';
+    } else {
+      parsedProfile.gender = selectedGender;
+    }
 
     (['age', 'weight', 'height'] as NumericField[]).forEach((field) => {
       const raw = drafts[field].trim();
       const { min, max, label } = NUMERIC_LIMITS[field];
-      const num = raw === '' || raw === '.' ? NaN : Number(raw);
+      if (!raw || raw === '.') {
+        errors[field] = 'هذا الحقل مطلوب';
+        return;
+      }
+      const num = Number(raw);
       if (!Number.isFinite(num) || num < min || num > max) {
         errors[field] = `أدخل قيمة ضمن ${label}`;
       } else {
@@ -142,13 +193,37 @@ export default function UserForm({
       }
     });
 
+    if (!selectedLevel) {
+      errors.skillLevel = 'اختر مستواك الحالي';
+    } else {
+      parsedProfile.skillLevel = selectedLevel;
+    }
+
+    if (!selectedGoal) {
+      errors.goal = 'اختر هدفك التدريبي';
+    } else {
+      parsedProfile.goal = selectedGoal;
+    }
+
+    if (!selectedProgramType) {
+      errors.programType = 'اختر نوع البرنامج';
+    } else {
+      parsedProfile.programType = selectedProgramType;
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      const firstBad = (['age', 'weight', 'height'] as NumericField[]).find(
+      const firstBadNumeric = (['age', 'weight', 'height'] as NumericField[]).find(
         (f) => errors[f]
       );
-      if (firstBad) {
-        document.getElementById(`runz-${firstBad}`)?.focus();
+      if (firstBadNumeric) {
+        document.getElementById(`runz-${firstBadNumeric}`)?.focus();
+      } else if (errors.skillLevel) {
+        document.getElementById('runz-level')?.focus();
+      } else if (errors.goal) {
+        document.getElementById('runz-goal')?.focus();
+      } else if (errors.programType) {
+        document.getElementById('runz-program-type')?.focus();
       }
       return;
     }
@@ -159,7 +234,16 @@ export default function UserForm({
   };
 
   const inputBaseClass = (hasError: boolean) =>
-    `h-12 w-full rounded-xl border bg-slate-50 px-3 text-center font-mono text-base font-bold text-slate-950 tabular-nums transition-all placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 ${
+    `h-12 w-full rounded-xl border bg-slate-50 px-2.5 text-center font-mono text-base font-bold text-slate-950 tabular-nums transition-all placeholder:font-sans placeholder:text-xs placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 sm:px-3 ${
+      hasError
+        ? 'border-red-400 ring-1 ring-red-300 focus:border-red-500 focus:ring-red-200'
+        : 'border-slate-300 focus:border-green-500 focus:ring-green-500/20'
+    }`;
+
+  const selectBaseClass = (hasError: boolean, isEmpty: boolean) =>
+    `h-12 w-full cursor-pointer rounded-xl border bg-slate-50 px-3.5 text-sm font-semibold transition-all focus:bg-white focus:outline-none focus:ring-2 ${
+      isEmpty ? 'text-slate-400' : 'text-slate-950'
+    } ${
       hasError
         ? 'border-red-400 ring-1 ring-red-300 focus:border-red-500 focus:ring-red-200'
         : 'border-slate-300 focus:border-green-500 focus:ring-green-500/20'
@@ -189,17 +273,27 @@ export default function UserForm({
           <span className="mb-1.5 block text-xs font-bold text-slate-700">
             الجنس
           </span>
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-100 p-1.5">
+          <div
+            className={`grid grid-cols-2 gap-2 rounded-2xl border p-1.5 ${
+              fieldErrors.gender
+                ? 'border-red-400 bg-red-50/40'
+                : 'border-slate-200 bg-slate-100'
+            }`}
+          >
             {([
               { id: 'male', label: 'ذكر' },
               { id: 'female', label: 'أنثى' },
             ] as Array<{ id: Gender; label: string }>).map((g) => {
-              const active = value.gender === g.id;
+              const active = selectedGender === g.id;
               return (
                 <button
                   key={g.id}
                   type="button"
-                  onClick={() => update('gender', g.id)}
+                  onClick={() => {
+                    setSelectedGender(g.id);
+                    setFieldErrors((prev) => ({ ...prev, gender: undefined }));
+                    update('gender', g.id);
+                  }}
                   className={`min-h-[44px] cursor-pointer rounded-xl text-sm font-black transition-all active:scale-[0.98] ${
                     active
                       ? 'border-b-2 border-slate-950 bg-slate-900 text-white shadow-md'
@@ -211,9 +305,14 @@ export default function UserForm({
               );
             })}
           </div>
+          {fieldErrors.gender && (
+            <p className="mt-1 text-[11px] font-semibold text-red-600">
+              {fieldErrors.gender}
+            </p>
+          )}
         </div>
 
-        {/* 2,3,4) Age, Weight, Height — string draft inputs (no stuck 0!) */}
+        {/* 2,3,4) Age, Weight, Height — empty string draft inputs */}
         <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
           <div>
             <label
@@ -227,7 +326,7 @@ export default function UserForm({
               type="text"
               inputMode="numeric"
               autoComplete="off"
-              placeholder="29"
+              placeholder="مثال: 25"
               value={drafts.age}
               onChange={(e) => handleNumericChange('age', e.target.value, false)}
               onBlur={() => handleNumericBlur('age')}
@@ -252,7 +351,7 @@ export default function UserForm({
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              placeholder="78"
+              placeholder="مثال: 70"
               value={drafts.weight}
               onChange={(e) =>
                 handleNumericChange('weight', e.target.value, true)
@@ -279,7 +378,7 @@ export default function UserForm({
               type="text"
               inputMode="numeric"
               autoComplete="off"
-              placeholder="175"
+              placeholder="مثال: 175"
               value={drafts.height}
               onChange={(e) =>
                 handleNumericChange('height', e.target.value, false)
@@ -306,16 +405,33 @@ export default function UserForm({
           </label>
           <select
             id="runz-level"
-            value={value.skillLevel}
-            onChange={(e) => update('skillLevel', e.target.value as SkillLevel)}
-            className="h-12 w-full cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-semibold text-slate-950 transition-all focus:border-green-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500/20"
+            value={selectedLevel}
+            onChange={(e) => {
+              const next = e.target.value as SkillLevel | '';
+              setSelectedLevel(next);
+              setFieldErrors((prev) => ({ ...prev, skillLevel: undefined }));
+              if (next) update('skillLevel', next);
+            }}
+            aria-invalid={Boolean(fieldErrors.skillLevel)}
+            className={selectBaseClass(
+              Boolean(fieldErrors.skillLevel),
+              !selectedLevel
+            )}
           >
+            <option value="" disabled>
+              اختر مستواك الحالي...
+            </option>
             {(Object.keys(LEVEL_LABELS) as SkillLevel[]).map((lvl) => (
-              <option key={lvl} value={lvl}>
+              <option key={lvl} value={lvl} className="text-slate-950">
                 {LEVEL_LABELS[lvl]}
               </option>
             ))}
           </select>
+          {fieldErrors.skillLevel && (
+            <p className="mt-1 text-[11px] font-semibold text-red-600">
+              {fieldErrors.skillLevel}
+            </p>
+          )}
         </div>
 
         {/* 6) Training Goal — STRICTLY 3 GOALS ONLY */}
@@ -328,16 +444,33 @@ export default function UserForm({
           </label>
           <select
             id="runz-goal"
-            value={value.goal}
-            onChange={(e) => update('goal', e.target.value as TrainingGoal)}
-            className="h-12 w-full cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-semibold text-slate-950 transition-all focus:border-green-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500/20"
+            value={selectedGoal}
+            onChange={(e) => {
+              const next = e.target.value as TrainingGoal | '';
+              setSelectedGoal(next);
+              setFieldErrors((prev) => ({ ...prev, goal: undefined }));
+              if (next) update('goal', next);
+            }}
+            aria-invalid={Boolean(fieldErrors.goal)}
+            className={selectBaseClass(
+              Boolean(fieldErrors.goal),
+              !selectedGoal
+            )}
           >
+            <option value="" disabled>
+              اختر هدفك التدريبي...
+            </option>
             {(['fitness', 'weight_loss', 'race'] as TrainingGoal[]).map((g) => (
-              <option key={g} value={g}>
+              <option key={g} value={g} className="text-slate-950">
                 {GOAL_LABELS[g]}
               </option>
             ))}
           </select>
+          {fieldErrors.goal && (
+            <p className="mt-1 text-[11px] font-semibold text-red-600">
+              {fieldErrors.goal}
+            </p>
+          )}
         </div>
 
         {/* 7) Program Type */}
@@ -350,16 +483,33 @@ export default function UserForm({
           </label>
           <select
             id="runz-program-type"
-            value={value.programType}
-            onChange={(e) => update('programType', e.target.value as ProgramType)}
-            className="h-12 w-full cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-semibold text-slate-950 transition-all focus:border-green-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500/20"
+            value={selectedProgramType}
+            onChange={(e) => {
+              const next = e.target.value as ProgramType | '';
+              setSelectedProgramType(next);
+              setFieldErrors((prev) => ({ ...prev, programType: undefined }));
+              if (next) update('programType', next);
+            }}
+            aria-invalid={Boolean(fieldErrors.programType)}
+            className={selectBaseClass(
+              Boolean(fieldErrors.programType),
+              !selectedProgramType
+            )}
           >
+            <option value="" disabled>
+              اختر نوع البرنامج...
+            </option>
             {(Object.keys(PROGRAM_TYPE_LABELS) as ProgramType[]).map((pt) => (
-              <option key={pt} value={pt}>
+              <option key={pt} value={pt} className="text-slate-950">
                 {PROGRAM_TYPE_LABELS[pt]}
               </option>
             ))}
           </select>
+          {fieldErrors.programType && (
+            <p className="mt-1 text-[11px] font-semibold text-red-600">
+              {fieldErrors.programType}
+            </p>
+          )}
         </div>
 
         {/* Tactile primary submit CTA */}
