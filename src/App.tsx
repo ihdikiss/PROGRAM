@@ -713,24 +713,25 @@ export default function App() {
 
                           <div className="min-w-0 flex-1">
                             <p className="text-[13px] font-black leading-snug text-white sm:text-sm">
-                              أكمل{' '}
-                              <span className="text-green-400">أسبوعك الأول</span>{' '}
-                              لتفتح{' '}
+                              اجمع رصيدك كل أسبوع وافتح{' '}
                               <span className="bg-gradient-to-l from-amber-200 via-amber-300 to-yellow-200 bg-clip-text text-transparent">
-                                هدية قيّمة من متجرنا
-                              </span>
+                                كوبونَي 10 دراهم
+                              </span>{' '}
+                              من متجرنا
                             </p>
 
-                            {/* 3-Session Progressive Track -> Gift */}
+                            {/* 2 Milestone Stations Track: 10 DH -> 20 DH */}
                             <div
-                              className="mt-2.5 flex items-center gap-1.5"
+                              className="mt-2.5 flex items-center gap-2"
                               aria-hidden="true"
                             >
-                              <span className="h-1.5 flex-1 rounded-full bg-green-400/90 shadow-[0_0_8px_rgba(74,222,128,0.6)]" />
-                              <span className="h-1.5 flex-1 rounded-full bg-gradient-to-l from-green-400/80 to-emerald-300/45" />
-                              <span className="h-1.5 flex-1 rounded-full bg-gradient-to-l from-emerald-300/45 to-amber-300/80" />
-                              <span className="mr-0.5 text-[10px] font-black tracking-tight text-amber-300">
-                                3 حصص
+                              <span className="h-1.5 flex-1 rounded-full bg-gradient-to-l from-green-400 to-emerald-500/60 shadow-[0_0_8px_rgba(74,222,128,0.5)]" />
+                              <span className="rounded-md border border-green-400/40 bg-green-500/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-green-300">
+                                10 د.م
+                              </span>
+                              <span className="h-1.5 flex-1 rounded-full bg-gradient-to-l from-amber-300 to-green-400/70" />
+                              <span className="rounded-md border border-amber-300/40 bg-amber-400/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-200">
+                                20 د.م
                               </span>
                             </div>
                           </div>

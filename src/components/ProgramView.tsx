@@ -15,6 +15,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MOFIT_DISCOUNT_CODE, MOFIT_STORE_URL } from '../lib/storeConfig';
+import {
+  DEFAULT_WALLET_CONFIG,
+  calculateRunnerWallet,
+  formatMad,
+} from '../types/coupons';
+import type { RewardCoupon, WalletRewardConfig } from '../types/coupons';
 import { makeCompletionKey } from '../types/runz';
 import type {
   CoachingProgram,
@@ -23,6 +29,7 @@ import type {
   UserProfileInput,
 } from '../types/runz';
 import FirstWeekCelebrationModal from './FirstWeekCelebrationModal';
+import RunnerWalletCard from './RunnerWalletCard';
 import WeekDisplay from './WeekDisplay';
 
 interface ProgramViewProps {
@@ -53,14 +60,45 @@ export default function ProgramView({
   const [groundedTip, setGroundedTip] = useState<GroundedTip | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [activeCoupons, setActiveCoupons] = useState<RewardCoupon[]>([]);
+  const [walletConfig, setWalletConfig] = useState<WalletRewardConfig>(
+    DEFAULT_WALLET_CONFIG
+  );
   const prevFirstWeekDoneRef = useRef<boolean | null>(null);
 
-  const handleCopyCoupon = async () => {
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/coupons/active')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.coupons)) {
+          setActiveCoupons(data.coupons as RewardCoupon[]);
+        }
+      })
+      .catch(() => {
+        // Fallback to MOFIT_DISCOUNT_CODE gracefully
+      });
+    fetch('/api/rewards/config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.config) {
+          setWalletConfig(data.config as WalletRewardConfig);
+        }
+      })
+      .catch(() => {
+        // Fallback to default 20 DH split gracefully
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCopyCoupon = async (codeToCopy: string) => {
     try {
-      await navigator.clipboard.writeText(MOFIT_DISCOUNT_CODE);
+      await navigator.clipboard.writeText(codeToCopy);
     } catch {
       const temp = document.createElement('textarea');
-      temp.value = MOFIT_DISCOUNT_CODE;
+      temp.value = codeToCopy;
       document.body.appendChild(temp);
       temp.select();
       document.execCommand('copy');
@@ -140,7 +178,32 @@ export default function ProgramView({
   const nextMonthNumber = program.months.length + 1;
   const canUnlockNextMonth = monthPct >= 75;
 
-  // Detect rising-edge completion of Month 1, Week 1 to fire fireworks card + sound
+  // Calculate runner Moroccan Dirham wallet & milestone stations
+  const wallet = calculateRunnerWallet({
+    months: program.months,
+    programType: profile.programType,
+    completions,
+    activeMonthNumber: activeMonth.month,
+    activeWeekNumber: activeWeek.week,
+    config: walletConfig,
+  });
+
+  const station1Target = Math.min(10, wallet.totalCapMad / 2);
+  const station2Target = wallet.totalCapMad;
+  const station1Unlocked = wallet.earnedMad >= station1Target;
+  const station2Unlocked = wallet.earnedMad >= station2Target;
+  const remainingToStation1 = Math.max(
+    0,
+    Math.round((station1Target - wallet.earnedMad) * 100) / 100
+  );
+  const milestone1Coupon = activeCoupons.find(
+    (c) => c.taskType === 'reach_mad_10'
+  );
+  const milestone2Coupon = activeCoupons.find(
+    (c) => c.taskType === 'reach_mad_20'
+  );
+
+  // Detect rising-edge completion of Month 1, Week 1 OR reaching Station 1/2 to fire celebration
   const firstMonthObj = program.months.find((m) => m.month === 1);
   const firstWeekObj = firstMonthObj?.weeks.find((w) => w.week === 1);
   const firstWeekVisible = firstWeekObj
@@ -152,12 +215,24 @@ export default function ProgramView({
       (s) => Boolean(completions[makeCompletionKey(1, 1, s.day)]) === true
     );
 
+  const prevStation1Ref = useRef<boolean | null>(null);
+  const prevStation2Ref = useRef<boolean | null>(null);
+
   useEffect(() => {
-    if (prevFirstWeekDoneRef.current === false && firstWeekIsDone) {
+    const justDoneFirstWeek =
+      prevFirstWeekDoneRef.current === false && firstWeekIsDone;
+    const justHitStation1 =
+      prevStation1Ref.current === false && station1Unlocked;
+    const justHitStation2 =
+      prevStation2Ref.current === false && station2Unlocked;
+
+    if (justDoneFirstWeek || justHitStation1 || justHitStation2) {
       setShowCelebration(true);
     }
     prevFirstWeekDoneRef.current = firstWeekIsDone;
-  }, [firstWeekIsDone]);
+    prevStation1Ref.current = station1Unlocked;
+    prevStation2Ref.current = station2Unlocked;
+  }, [firstWeekIsDone, station1Unlocked, station2Unlocked]);
   const nextWeekIndex = effectiveWeekIndex + 1;
   const hasNextWeek = nextWeekIndex < activeMonth.weeks.length;
   const isNextWeekUnlocked = hasNextWeek && unlockedWeeks[nextWeekIndex];
@@ -223,6 +298,14 @@ export default function ProgramView({
           </button>
         </div>
       </div>
+
+      {/* Runner Moroccan Dirham Wallet Card (12-week 20 DH split + 2 coupon stations) */}
+      <RunnerWalletCard
+        config={walletConfig}
+        wallet={wallet}
+        milestone1Coupon={milestone1Coupon}
+        milestone2Coupon={milestone2Coupon}
+      />
 
       {/* 12-column Bento layout */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -341,7 +424,7 @@ export default function ProgramView({
             )}
           </div>
 
-          {/* Celebratory Reward Card: First Week 100%, any Week 100%, or Month >= 75% */}
+          {/* Celebratory Reward Card: strictly hides coupon code until 10 DH / 20 DH milestone stations */}
           {(() => {
             const isFirstWeekCompleted =
               activeMonth.month === 1 &&
@@ -351,26 +434,56 @@ export default function ProgramView({
             const isAnyWeekCompleted =
               currentWeekStats.total > 0 &&
               currentWeekStats.completed >= currentWeekStats.total;
-            const isMonthMilestone = monthPct >= 75;
 
-            if (!isFirstWeekCompleted && !isAnyWeekCompleted && !isMonthMilestone) {
+            if (
+              !isFirstWeekCompleted &&
+              !isAnyWeekCompleted &&
+              !station1Unlocked &&
+              !station2Unlocked
+            ) {
               return null;
             }
 
-            const title = isFirstWeekCompleted
-              ? 'مبروك! أنهيت أسبوعك الأول بنجاح'
-              : isMonthMilestone
-              ? `إنجاز رائع! وصلت إلى ${monthPct}% من الشهر ${activeMonth.month}`
-              : `أحسنت! أتممت الأسبوع ${activeWeek.week} بالكامل`;
+            const unlockedCoupon: RewardCoupon | undefined = station2Unlocked
+              ? milestone2Coupon
+              : station1Unlocked
+              ? milestone1Coupon
+              : undefined;
 
-            const subtitle = isFirstWeekCompleted
-              ? 'انطلاقة حقيقية تستحق الاحتفال! خذ هذه الهدية البسيطة من متجر MOFIT لتدعم استمراريتك.'
-              : 'التزامك يصنع الفرق — استخدم كود الخصم عند حاجتك لمعدات أو مستلزمات الجري.';
+            const canShowCode = station1Unlocked || station2Unlocked;
+            const displayCode =
+              unlockedCoupon?.code || (station2Unlocked ? 'MOFIT20' : MOFIT_DISCOUNT_CODE);
+            const displayDiscount =
+              unlockedCoupon?.discountLabel || '10 دراهم';
+
+            const badgeText = station2Unlocked
+              ? 'المحطة الأخيرة مكتملة 🎉'
+              : station1Unlocked
+              ? 'المحطة الأولى مكتملة 🎉'
+              : isFirstWeekCompleted
+              ? 'تهنئة الأسبوع الأول'
+              : `إنجاز الأسبوع ${wallet.currentWeek.globalWeek}`;
+
+            const title = station2Unlocked
+              ? unlockedCoupon?.rewardTitle || 'مبروك! وصلت إلى 20 درهماً وفتحت الكوبون الثاني'
+              : station1Unlocked
+              ? unlockedCoupon?.rewardTitle || 'مبروك! وصلت إلى 10 دراهم وفتحت الكوبون الأول'
+              : isFirstWeekCompleted
+              ? `مبروك! أضفت +${formatMad(walletConfig.firstWeekMad)} درهم لرصيدك`
+              : `أحسنت! أضفت +${formatMad(wallet.currentWeek.valueMad)} درهم لرصيدك`;
+
+            const subtitle = station2Unlocked
+              ? unlockedCoupon?.rewardDescription ||
+                'أتممت رحلة الـ3 أشهر بنجاح! استخدم كود الكوبون الثاني بقيمة 10 دراهم في متجر MOFIT.'
+              : station1Unlocked
+              ? unlockedCoupon?.rewardDescription ||
+                'رائع! هذا كود الكوبون الأول بقيمة 10 دراهم — واصل التقدم لفتح الكوبون الثاني عند 20 درهماً.'
+              : `يتبقى ${formatMad(remainingToStation1)} درهم فقط للوصول إلى المحطة الأولى وفتح كود الكوبون الأول (10 دراهم).`;
 
             return (
               <AnimatePresence>
                 <motion.div
-                  key={isFirstWeekCompleted ? 'first-week' : `${activeMonth.month}-${activeWeek.week}-${isMonthMilestone}`}
+                  key={`${station1Unlocked}-${station2Unlocked}-${wallet.currentWeek.globalWeek}`}
                   initial={{ opacity: 0, y: 12, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ type: 'spring', stiffness: 360, damping: 24 }}
@@ -386,9 +499,14 @@ export default function ProgramView({
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="inline-flex items-center gap-1.5 rounded-lg bg-green-500/20 px-2.5 py-1 text-[11px] font-black text-green-300">
                           <PartyPopper className="h-3.5 w-3.5 shrink-0" />
-                          <span>{isFirstWeekCompleted ? 'تهنئة الأسبوع الأول' : 'مكافأة الالتزام'}</span>
+                          <span>{badgeText}</span>
                         </div>
-                        {isFirstWeekCompleted && (
+                        {canShowCode && (
+                          <span className="rounded-lg bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-200">
+                            {displayDiscount}
+                          </span>
+                        )}
+                        {(isFirstWeekCompleted || canShowCode) && (
                           <button
                             type="button"
                             onClick={() => setShowCelebration(true)}
@@ -407,28 +525,35 @@ export default function ProgramView({
                     </div>
 
                     <div className="flex shrink-0 flex-col gap-2 sm:min-w-[210px]">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyCoupon()}
-                        className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-green-400/70 bg-slate-950/80 px-3.5 text-xs font-bold text-white transition-all hover:bg-slate-900 active:scale-[0.98]"
-                      >
-                        <span className="font-mono text-sm font-black tracking-wider text-green-400">
-                          {MOFIT_DISCOUNT_CODE}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-200">
-                          {copiedCode ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-green-400" />
-                              تم النسخ
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" />
-                              نسخ الكود
-                            </>
-                          )}
-                        </span>
-                      </button>
+                      {canShowCode ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyCoupon(displayCode)}
+                          className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-green-400/70 bg-slate-950/80 px-3.5 text-xs font-bold text-white transition-all hover:bg-slate-900 active:scale-[0.98]"
+                        >
+                          <span className="font-mono text-sm font-black tracking-wider text-green-400">
+                            {displayCode}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-200">
+                            {copiedCode ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-green-400" />
+                                تم النسخ
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                نسخ الكود
+                              </>
+                            )}
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-amber-300/35 bg-slate-950/80 px-3.5 text-[11px] font-black text-amber-300">
+                          <Lock className="h-3.5 w-3.5 shrink-0" />
+                          <span>متبقي {formatMad(remainingToStation1)} د.م للكود</span>
+                        </div>
+                      )}
 
                       <a
                         href={MOFIT_STORE_URL}
@@ -597,6 +722,38 @@ export default function ProgramView({
       <FirstWeekCelebrationModal
         isOpen={showCelebration}
         onClose={() => setShowCelebration(false)}
+        hideCouponCode={!station1Unlocked}
+        couponCode={
+          station2Unlocked
+            ? milestone2Coupon?.code || 'MOFIT20'
+            : milestone1Coupon?.code || MOFIT_DISCOUNT_CODE
+        }
+        discountLabel={
+          station2Unlocked
+            ? milestone2Coupon?.discountLabel || '10 دراهم'
+            : station1Unlocked
+            ? milestone1Coupon?.discountLabel || '10 دراهم'
+            : `+${formatMad(walletConfig.firstWeekMad)} دراهم في رصيدك`
+        }
+        title={
+          station2Unlocked
+            ? 'مبروك! وصلت إلى المحطة الأخيرة (20 د.م)'
+            : station1Unlocked
+            ? 'مبروك! فتحت المحطة الأولى (10 د.م)'
+            : 'مبروك! أنهيت أسبوعك الأول'
+        }
+        subtitle={
+          station2Unlocked
+            ? 'أتممت 3 أشهر بنجاح! إليك كود الكوبون الثاني بقيمة 10 دراهم من متجر MOFIT.'
+            : station1Unlocked
+            ? 'جمعت 10 دراهم في رصيدك! إليك كود الكوبون الأول، وواصل لفتح الثاني عند 20 درهماً.'
+            : `انطلاقة رائعة! أضفنا ${formatMad(
+                walletConfig.firstWeekMad
+              )} دراهم إلى رصيدك كخطوة أولى نحو الكوبون.`
+        }
+        progressNote={`متبقي ${formatMad(
+          remainingToStation1
+        )} درهم لفتح كود الكوبون الأول (10 دراهم)`}
       />
     </div>
   );

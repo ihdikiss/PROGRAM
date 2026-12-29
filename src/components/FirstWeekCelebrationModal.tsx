@@ -15,6 +15,12 @@ import { MOFIT_DISCOUNT_CODE, MOFIT_STORE_URL } from '../lib/storeConfig';
 interface FirstWeekCelebrationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  couponCode?: string;
+  discountLabel?: string;
+  title?: string;
+  subtitle?: string;
+  hideCouponCode?: boolean;
+  progressNote?: string;
 }
 
 interface Particle {
@@ -118,7 +124,14 @@ function playFireworksSound() {
 export default function FirstWeekCelebrationModal({
   isOpen,
   onClose,
+  couponCode,
+  discountLabel,
+  title,
+  subtitle,
+  hideCouponCode = false,
+  progressNote,
 }: FirstWeekCelebrationModalProps) {
+  const activeCode = couponCode?.trim() || MOFIT_DISCOUNT_CODE;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const particlesRef = useRef<Particle[]>([]);
@@ -234,10 +247,10 @@ export default function FirstWeekCelebrationModal({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(MOFIT_DISCOUNT_CODE);
+      await navigator.clipboard.writeText(activeCode);
     } catch {
       const temp = document.createElement('textarea');
-      temp.value = MOFIT_DISCOUNT_CODE;
+      temp.value = activeCode;
       document.body.appendChild(temp);
       temp.select();
       document.execCommand('copy');
@@ -327,35 +340,50 @@ export default function FirstWeekCelebrationModal({
               id="first-week-celebration-title"
               className="font-display relative z-10 mt-4 text-2xl font-black text-white sm:text-3xl"
             >
-              مبروك! أنهيت أسبوعك الأول
+              {title || 'مبروك! أنهيت أسبوعك الأول'}
             </h3>
             <p className="relative z-10 mt-2 text-xs leading-6 text-slate-300 sm:text-sm">
-              انطلاقة رائعة! هديتك كود خصم من متجر MOFIT.
+              {subtitle || 'انطلاقة رائعة! هديتك كود خصم من متجر MOFIT.'}
             </p>
+            {discountLabel && (
+              <span className="relative z-10 mt-2 inline-flex rounded-lg bg-green-500/20 px-3 py-1 text-xs font-black text-green-300">
+                {discountLabel}
+              </span>
+            )}
 
-            {/* Copyable discount code box */}
-            <button
-              type="button"
-              onClick={() => void handleCopy()}
-              className="relative z-10 mt-5 flex min-h-[50px] w-full cursor-pointer items-center justify-between rounded-2xl border border-dashed border-green-400/70 bg-slate-950 px-4 transition-all hover:bg-slate-950/80 active:scale-[0.98]"
-            >
-              <span className="font-mono text-lg font-black tracking-widest text-green-400">
-                {MOFIT_DISCOUNT_CODE}
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4 text-green-400" />
-                    تم النسخ
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" />
-                    نسخ الكود
-                  </>
-                )}
-              </span>
-            </button>
+            {hideCouponCode ? (
+              <div className="relative z-10 mt-4 rounded-2xl border border-amber-300/35 bg-slate-950/90 px-4 py-3.5 text-center">
+                <p className="text-xs font-black text-amber-300">
+                  {progressNote || 'تبقى 8 دراهم لفتح كود الكوبون الأول (10 دراهم)'}
+                </p>
+                <p className="mt-1 text-[11px] font-medium text-slate-400">
+                  يظهر كود الكوبون تلقائياً داخل محطته عند بلوغ 10 دراهم.
+                </p>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="relative z-10 mt-4 flex min-h-[50px] w-full cursor-pointer items-center justify-between rounded-2xl border border-dashed border-green-400/70 bg-slate-950 px-4 transition-all hover:bg-slate-950/80 active:scale-[0.98]"
+              >
+                <span className="font-mono text-lg font-black tracking-widest text-green-400">
+                  {activeCode}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4 text-green-400" />
+                      تم النسخ
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      نسخ الكود
+                    </>
+                  )}
+                </span>
+              </button>
+            )}
 
             {/* Actions */}
             <div className="relative z-10 mt-4 flex flex-col gap-2">
