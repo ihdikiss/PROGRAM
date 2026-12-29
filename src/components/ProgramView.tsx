@@ -60,11 +60,15 @@ export default function ProgramView({
   const [groundedTip, setGroundedTip] = useState<GroundedTip | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [celebratedWeek, setCelebratedWeek] = useState<{
+    globalWeek: number;
+    valueMad: number;
+  } | null>(null);
   const [activeCoupons, setActiveCoupons] = useState<RewardCoupon[]>([]);
   const [walletConfig, setWalletConfig] = useState<WalletRewardConfig>(
     DEFAULT_WALLET_CONFIG
   );
-  const prevFirstWeekDoneRef = useRef<boolean | null>(null);
+  const prevCompletedWeeksRef = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -196,6 +200,10 @@ export default function ProgramView({
     0,
     Math.round((station1Target - wallet.earnedMad) * 100) / 100
   );
+  const remainingToStation2 = Math.max(
+    0,
+    Math.round((station2Target - wallet.earnedMad) * 100) / 100
+  );
   const milestone1Coupon = activeCoupons.find(
     (c) => c.taskType === 'reach_mad_10'
   );
@@ -203,36 +211,57 @@ export default function ProgramView({
     (c) => c.taskType === 'reach_mad_20'
   );
 
-  // Detect rising-edge completion of Month 1, Week 1 OR reaching Station 1/2 to fire celebration
-  const firstMonthObj = program.months.find((m) => m.month === 1);
-  const firstWeekObj = firstMonthObj?.weeks.find((w) => w.week === 1);
-  const firstWeekVisible = firstWeekObj
-    ? getVisibleSessions(firstWeekObj.sessions)
-    : [];
-  const firstWeekIsDone =
-    firstWeekVisible.length > 0 &&
-    firstWeekVisible.every(
-      (s) => Boolean(completions[makeCompletionKey(1, 1, s.day)]) === true
-    );
+  // Detect rising-edge completion of ANY week across all months OR reaching Station 1/2
+  const completedWeekKeysSig = wallet.weeks
+    .filter((w) => w.unlocked)
+    .map((w) => `${w.monthNumber}-${w.weekNumber}`)
+    .join(',');
 
   const prevStation1Ref = useRef<boolean | null>(null);
   const prevStation2Ref = useRef<boolean | null>(null);
 
   useEffect(() => {
-    const justDoneFirstWeek =
-      prevFirstWeekDoneRef.current === false && firstWeekIsDone;
-    const justHitStation1 =
-      prevStation1Ref.current === false && station1Unlocked;
-    const justHitStation2 =
-      prevStation2Ref.current === false && station2Unlocked;
+    const currentSet = new Set(
+      completedWeekKeysSig ? completedWeekKeysSig.split(',') : []
+    );
 
-    if (justDoneFirstWeek || justHitStation1 || justHitStation2) {
-      setShowCelebration(true);
+    if (prevCompletedWeeksRef.current !== null) {
+      let newlyCompletedKey: string | null = null;
+      for (const key of currentSet) {
+        if (!prevCompletedWeeksRef.current.has(key)) {
+          newlyCompletedKey = key;
+          break;
+        }
+      }
+
+      const justHitStation1 =
+        prevStation1Ref.current === false && station1Unlocked;
+      const justHitStation2 =
+        prevStation2Ref.current === false && station2Unlocked;
+
+      if (newlyCompletedKey || justHitStation1 || justHitStation2) {
+        if (newlyCompletedKey) {
+          const [mStr, wStr] = newlyCompletedKey.split('-');
+          const mNum = Number(mStr);
+          const wNum = Number(wStr);
+          const matched = wallet.weeks.find(
+            (wk) => wk.monthNumber === mNum && wk.weekNumber === wNum
+          );
+          if (matched) {
+            setCelebratedWeek({
+              globalWeek: matched.globalWeek,
+              valueMad: matched.valueMad,
+            });
+          }
+        }
+        setShowCelebration(true);
+      }
     }
-    prevFirstWeekDoneRef.current = firstWeekIsDone;
+
+    prevCompletedWeeksRef.current = currentSet;
     prevStation1Ref.current = station1Unlocked;
     prevStation2Ref.current = station2Unlocked;
-  }, [firstWeekIsDone, station1Unlocked, station2Unlocked]);
+  }, [completedWeekKeysSig, station1Unlocked, station2Unlocked, wallet.weeks]);
   const nextWeekIndex = effectiveWeekIndex + 1;
   const hasNextWeek = nextWeekIndex < activeMonth.weeks.length;
   const isNextWeekUnlocked = hasNextWeek && unlockedWeeks[nextWeekIndex];
@@ -506,10 +535,16 @@ export default function ProgramView({
                             {displayDiscount}
                           </span>
                         )}
-                        {(isFirstWeekCompleted || canShowCode) && (
+                        {(isAnyWeekCompleted || canShowCode) && (
                           <button
                             type="button"
-                            onClick={() => setShowCelebration(true)}
+                            onClick={() => {
+                              setCelebratedWeek({
+                                globalWeek: wallet.currentWeek.globalWeek,
+                                valueMad: wallet.currentWeek.valueMad,
+                              });
+                              setShowCelebration(true);
+                            }}
                             className="cursor-pointer rounded-lg border border-green-400/40 bg-slate-950/60 px-2.5 py-1 text-[11px] font-bold text-green-300 transition-colors hover:bg-green-500/20"
                           >
                             عرض بطاقة التهنئة 🎉
@@ -733,23 +768,33 @@ export default function ProgramView({
             ? milestone2Coupon?.discountLabel || '10 دراهم'
             : station1Unlocked
             ? milestone1Coupon?.discountLabel || '10 دراهم'
-            : `+${formatMad(walletConfig.firstWeekMad)} دراهم في رصيدك`
+            : `+${formatMad(
+                celebratedWeek?.valueMad ?? wallet.currentWeek.valueMad
+              )} درهم في رصيدك`
         }
         title={
           station2Unlocked
             ? 'مبروك! وصلت إلى المحطة الأخيرة (20 د.م)'
             : station1Unlocked
             ? 'مبروك! فتحت المحطة الأولى (10 د.م)'
-            : 'مبروك! أنهيت أسبوعك الأول'
+            : (celebratedWeek?.globalWeek ?? wallet.currentWeek.globalWeek) === 1
+            ? 'مبروك! أنهيت أسبوعك الأول'
+            : `مبروك! أنهيت الأسبوع ${
+                celebratedWeek?.globalWeek ?? wallet.currentWeek.globalWeek
+              } بنجاح`
         }
         subtitle={
           station2Unlocked
             ? 'أتممت 3 أشهر بنجاح! إليك كود الكوبون الثاني بقيمة 10 دراهم من متجر MOFIT.'
             : station1Unlocked
-            ? 'جمعت 10 دراهم في رصيدك! إليك كود الكوبون الأول، وواصل لفتح الثاني عند 20 درهماً.'
-            : `انطلاقة رائعة! أضفنا ${formatMad(
-                walletConfig.firstWeekMad
-              )} دراهم إلى رصيدك كخطوة أولى نحو الكوبون.`
+            ? `أنهيت الأسبوع ${
+                celebratedWeek?.globalWeek ?? wallet.currentWeek.globalWeek
+              } وجمعت 10 دراهم! إليك الكوبون الأول، وتبقى ${formatMad(
+                remainingToStation2
+              )} درهم للكوبون الثاني.`
+            : `أداء رائع! أضفنا ${formatMad(
+                celebratedWeek?.valueMad ?? wallet.currentWeek.valueMad
+              )} درهم إلى رصيدك — واصل التقدم!`
         }
         progressNote={`متبقي ${formatMad(
           remainingToStation1
